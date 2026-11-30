@@ -1,0 +1,5 @@
+- **Situation:** Ongoing Work has an applicable domain Method, but a current fact can change what should happen next.
+- **Question:** What should the deciding System choose now, and when must it stop or look again?
+- **First useful result or blocker:** One bounded decision, performer, and feedback condition—or a named blocker.
+- **Start with:** `A.15.7` and `A.15.8`.
+- **Stop or return:** Stop when the action, performer, and nearest return condition are clear.

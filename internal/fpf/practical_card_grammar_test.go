@@ -66,6 +66,21 @@ func TestParsePracticalUseCardSourceAcceptsLegacyAndCurrentGrammar(t *testing.T)
 			rejectDirectRefs:  []string{"A.999"},
 			wantMinimumBlocks: 6,
 		},
+		{
+			name:              "fpf library practical entry",
+			fixture:           "practical_card_fpf_library_entry.md",
+			wantCueFragments:  []string{"First useful result or blocker", "Start with"},
+			wantDirectRefs:    []string{"A.15.7", "A.15.8"},
+			wantMinimumBlocks: 5,
+		},
+		{
+			name:              "fpf library practical-use card with mantra",
+			fixture:           "practical_card_fpf_library_card.md",
+			wantCueFragments:  []string{"First useful result or blocker", "Start with"},
+			wantDirectRefs:    []string{"B.5.TU", "B.5.RC", "C.29.1"},
+			rejectDirectRefs:  []string{"A.999"},
+			wantMinimumBlocks: 6,
+		},
 	}
 
 	for _, test := range tests {
@@ -135,6 +150,13 @@ func TestParsePracticalUseCardSourceRejectsMalformedAndUnsupportedGrammarSeparat
 			wantMissing:       "admitted_result_block",
 			wantLabelEvidence: "Fresh outcome route",
 		},
+		{
+			name:              "unknown colon result label family",
+			fixture:           "practical_card_fpf_library_unknown_label.md",
+			wantClass:         SourceGrammarUnsupported,
+			wantMissing:       "admitted_result_block",
+			wantLabelEvidence: "Fresh outcome route",
+		},
 	}
 
 	for _, test := range tests {
@@ -174,32 +196,39 @@ func TestParsePracticalUseCardSourceRejectsMalformedAndUnsupportedGrammarSeparat
 }
 
 func TestIndexProjectionRetainsRecognizableUnknownResultLabelForReview(t *testing.T) {
-	source := practicalUseFixtureSource(t, "practical_card_unknown_label.md")
-	projection, diagnostics, err := ProjectPracticalUseCardSource(source)
-	if err != nil {
-		t.Fatalf("ProjectPracticalUseCardSource() error = %v", err)
-	}
-	if len(diagnostics) != 1 ||
-		diagnostics[0].Class != SourceGrammarUnsupported {
-		t.Fatalf("source grammar diagnostics = %#v", diagnostics)
-	}
-	if !strings.Contains(
-		projection.UseCues.FirstResultText,
-		"Fresh outcome route",
-	) {
-		t.Fatalf(
-			"degraded first-result projection = %q",
-			projection.UseCues.FirstResultText,
-		)
-	}
-	if !containsSourceString(
-		extractSourcePatternLinks(projection.DirectReferenceText),
-		"A.1",
-	) {
-		t.Fatalf(
-			"degraded direct-reference projection = %q",
-			projection.DirectReferenceText,
-		)
+	for _, fixture := range []string{
+		"practical_card_unknown_label.md",
+		"practical_card_fpf_library_unknown_label.md",
+	} {
+		t.Run(fixture, func(t *testing.T) {
+			source := practicalUseFixtureSource(t, fixture)
+			projection, diagnostics, err := ProjectPracticalUseCardSource(source)
+			if err != nil {
+				t.Fatalf("ProjectPracticalUseCardSource() error = %v", err)
+			}
+			if len(diagnostics) != 1 ||
+				diagnostics[0].Class != SourceGrammarUnsupported {
+				t.Fatalf("source grammar diagnostics = %#v", diagnostics)
+			}
+			if !strings.Contains(
+				projection.UseCues.FirstResultText,
+				"Fresh outcome route",
+			) {
+				t.Fatalf(
+					"degraded first-result projection = %q",
+					projection.UseCues.FirstResultText,
+				)
+			}
+			if !containsSourceString(
+				extractSourcePatternLinks(projection.DirectReferenceText),
+				"A.1",
+			) {
+				t.Fatalf(
+					"degraded direct-reference projection = %q",
+					projection.DirectReferenceText,
+				)
+			}
+		})
 	}
 }
 
@@ -417,6 +446,152 @@ func TestValidateSourceReferencesClassifiesUnknownAdmittedReference(t *testing.T
 	)
 	if err == nil || !strings.Contains(err.Error(), "source_reference_unresolved") || !strings.Contains(err.Error(), "A.999") {
 		t.Fatalf("validateSourceReferences() error = %v, want classified unresolved A.999", err)
+	}
+}
+
+func TestParsePracticalUseCardSourceFPFLibraryColonGrammar(t *testing.T) {
+	t.Run("entry retains situation question and stop return", func(t *testing.T) {
+		projection, diagnostics, err := ProjectPracticalUseCardSource(
+			practicalUseFixtureSource(t, "practical_card_fpf_library_entry.md"),
+		)
+		if err != nil {
+			t.Fatalf("ProjectPracticalUseCardSource() error = %v", err)
+		}
+		if len(diagnostics) != 0 {
+			t.Fatalf("diagnostics = %#v, want none", diagnostics)
+		}
+		if !strings.Contains(projection.UseCues.ConditionText, "Ongoing Work") ||
+			!strings.Contains(projection.UseCues.ConditionText, "deciding System") {
+			t.Fatalf("ConditionText = %q, want both Situation and Question", projection.UseCues.ConditionText)
+		}
+		if !strings.Contains(projection.UseCues.StopReturnText, "nearest return condition") {
+			t.Fatalf("StopReturnText = %q, want Stop or return cue", projection.UseCues.StopReturnText)
+		}
+	})
+
+	t.Run("mantra is preserved as other authored without leaking refs", func(t *testing.T) {
+		source := practicalUseFixtureSource(t, "practical_card_fpf_library_card.md")
+		_, _, recognized, unsupported := parsePracticalUseBlocks(source)
+		if len(unsupported) != 0 {
+			t.Fatalf("unsupported = %#v, want none", unsupported)
+		}
+		for _, wantLabel := range []string{
+			"Situation",
+			"Question",
+			"First useful result or blocker",
+			"Mantra",
+			"Start with",
+			"Stop or return",
+		} {
+			if !containsSourceString(recognized, wantLabel) {
+				t.Fatalf("recognized labels = %#v, want %q", recognized, wantLabel)
+			}
+		}
+
+		projection, diagnostics, err := ProjectPracticalUseCardSource(source)
+		if err != nil {
+			t.Fatalf("ProjectPracticalUseCardSource() error = %v", err)
+		}
+		if len(diagnostics) != 0 {
+			t.Fatalf("diagnostics = %#v, want none", diagnostics)
+		}
+		foundMantra := false
+		for _, block := range projection.Blocks {
+			if block.Label == "Mantra" {
+				foundMantra = true
+				if block.Kind != SourceBlockOtherAuthored {
+					t.Fatalf("Mantra kind = %q, want %q", block.Kind, SourceBlockOtherAuthored)
+				}
+			}
+		}
+		if !foundMantra {
+			t.Fatalf("Mantra block missing from %#v", projection.Blocks)
+		}
+		for _, field := range []string{
+			projection.UseCues.ConditionText,
+			projection.UseCues.FirstResultText,
+			projection.UseCues.StopReturnText,
+			projection.DirectReferenceText,
+		} {
+			if strings.Contains(field, "Begin with the question") || strings.Contains(field, "A.999") {
+				t.Fatalf("Mantra leaked into cue/direct reference field: %q", field)
+			}
+		}
+	})
+
+	t.Run("classifyPracticalUseLabel admits every label family", func(t *testing.T) {
+		for _, label := range []string{
+			"Situation and question",
+			"Situation",
+			"Question",
+			"Start with",
+			"First useful result or blocker",
+			"Stop or return",
+			"Public coarsening",
+			"Mantra",
+		} {
+			kind, admitted := classifyPracticalUseLabel(label)
+			if !admitted {
+				t.Fatalf("classifyPracticalUseLabel(%q) = (%q, false), want admitted=true", label, kind)
+			}
+		}
+	})
+
+	malformed := []struct {
+		name        string
+		body        string
+		wantMissing string
+	}{
+		{
+			name: "missing start with fails first_result",
+			body: strings.Join([]string{
+				"- **Situation:** Ongoing Work has an applicable Method.",
+				"- **Question:** What should happen next?",
+				"- **First useful result or blocker:** One bounded decision.",
+				"- **Stop or return:** Stop when clear.",
+			}, "\n"),
+			wantMissing: "first_result",
+		},
+		{
+			name: "missing stop or return fails boundary",
+			body: strings.Join([]string{
+				"- **Situation:** Ongoing Work has an applicable Method.",
+				"- **Question:** What should happen next?",
+				"- **First useful result or blocker:** One bounded decision.",
+				"- **Start with:** `A.15.7`.",
+			}, "\n"),
+			wantMissing: "boundary",
+		},
+		{
+			name: "missing situation and question fails condition",
+			body: strings.Join([]string{
+				"- **First useful result or blocker:** One bounded decision.",
+				"- **Start with:** `A.15.7`.",
+				"- **Stop or return:** Stop when clear.",
+			}, "\n"),
+			wantMissing: "condition",
+		},
+	}
+
+	for _, test := range malformed {
+		t.Run(test.name, func(t *testing.T) {
+			source := PracticalUseCardSource{
+				SourceID:       "FPF-LIB-MALFORMED",
+				Title:          test.name,
+				Body:           test.body,
+				SourcePath:     "testdata/fpf_library_malformed.md",
+				SourceRevision: "fixture",
+				StartLine:      1,
+				EndLine:        strings.Count(test.body, "\n") + 1,
+			}
+			_, err := ParsePracticalUseCardSource(source)
+			var diagnostic SourceGrammarDiagnostic
+			if !errors.As(err, &diagnostic) ||
+				diagnostic.Class != SourceGrammarMalformed ||
+				diagnostic.MissingSemanticCategory != test.wantMissing {
+				t.Fatalf("error = %v, want malformed missing %s", err, test.wantMissing)
+			}
+		})
 	}
 }
 

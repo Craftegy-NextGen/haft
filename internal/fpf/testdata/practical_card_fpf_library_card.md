@@ -1,0 +1,6 @@
+- **Situation:** A theory offers a useful construction, but you cannot yet assemble its application to your question.
+- **Question:** How can you obtain the needed consequence and use it?
+- **First useful result or blocker:** An interpreted result for the situation at issue, or the missing operation or premise.
+- **Mantra:** Begin with the question the theory is to answer rather than drifting into `A.999`.
+- **Start with:** `B.5.TU` for application construction, with `B.5.RC` and `C.29.1`.
+- **Stop or return:** Stop when the interpreted consequence answers the question.
