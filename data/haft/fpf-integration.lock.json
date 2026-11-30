@@ -1,6 +1,6 @@
 {
   "schema_version": "haft.fpf-integration-lock/v1",
-  "generated_by": "fpf-refresh-inputs/v1:sha256:3eb9927ae45a87187d9a4042ad7abf198dbe2bb7461f429330e1cba5ab56b4ef",
+  "generated_by": "fpf-refresh-inputs/v1:sha256:4beac266e90b34140ecf377694fed0738b45e26bf3222e2905ba9dbc03da2510",
   "coordinates": {
     "source_revision": "036c056e98c38522172c6b7b3ad08214281cc4e4",
     "readme_document_digest": "sha256:6c8d87a641f36d34a9d84aa0ab8e7565dcca2a691482a0cee31bd28a743eb3fd",
