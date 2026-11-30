@@ -1,0 +1,4 @@
+- **Situation:** A new source-owned colon result label is not yet admitted by the adapter grammar.
+- **Question:** How does the parser classify the unrecognized result label?
+- **Fresh outcome route:** `A.1 Solution -> U.System`.
+- **Stop or return:** Stop at the exact unsupported grammar diagnostic.
