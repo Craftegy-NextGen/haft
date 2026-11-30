@@ -25,6 +25,9 @@
 .haft/solutions/
 .haft/task-output/
 .haft/worktrees/
+.haft/.runtime/
+.haft/.cache/
+.haft/.capture-receipts/
 !.haft/specs/
 !.haft/specs/**
 .context

@@ -104,6 +104,14 @@ Windows installation that holds the `git` on `PATH`. The `bash.exe` of the Windo
 (`C:\Windows\System32\bash.exe`) is skipped. When no bash is found, the check still completes and reports a
 `token_gate_failed` diagnostic that says so; put the `bin` folder of Git for Windows on `PATH` to fix it.
 
+Any change inside the `cmd/fpf-refresh`, `cmd/indexer`, or `internal/fpf` build closure changes the canonical
+generator identity hash (`generated_by`). Re-stamp `data/haft/fpf-integration.lock.json` at the pinned FPF commit
+with `go run ./cmd/fpf-refresh apply --repo . --candidate-ref <pinned-sha> --no-fetch` and verify with
+`go run ./cmd/fpf-refresh verify --repo .` before pushing so CI does not fail with `snapshot_pin_stale`.
+
+While the embedded corpus remains pinned at `036c056`, a newer local `ailev/FPF` checkout (such as `9d38fbf`) can
+still be read directly with `--source-root <path> --source-repository ailev/FPF`.
+
 ## Building the embedding sidecar (haft-embed) on Windows
 
 The semantic recall sidecar is a Rust program (`embed-sidecar`). The prebuilt static ONNX Runtime library that the
