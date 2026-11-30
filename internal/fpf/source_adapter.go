@@ -368,13 +368,14 @@ func practicalUseCardSources(
 ) ([]PracticalUseCardSource, error) {
 	root, ok := findAtlasNode(atlas.Nodes, isPracticalUseRoot)
 	if !ok {
-		return nil, fmt.Errorf("FPF README grammar: Practical-Use Cards H2 not found")
+		return nil, fmt.Errorf("FPF README grammar: Practical-Use Cards (or Practical entries) H2 not found")
 	}
 
 	lines := splitPatternAtlasLines(document.Markdown)
+	collections := practicalUseCollections(atlas.Nodes, root)
 	sources := make([]PracticalUseCardSource, 0)
 	for _, node := range atlas.Nodes {
-		if node.ParentNodeID != root.NodeID || node.Level != 3 {
+		if !isPracticalUseCard(node, collections) {
 			continue
 		}
 
@@ -903,7 +904,7 @@ func isTOCHeaderRow(cells []string) bool {
 func tocRowPatternID(cells []string, catalog map[string]SpecCatalogEntry) string {
 	for _, cell := range cells[:min(2, len(cells))] {
 		clean := cleanMarkdownText(cell)
-		if strings.Contains(strings.ToLower(clean), "cluster") {
+		if strings.Contains(strings.ToLower(clean), "cluster") || isReferenceRowCell(clean) {
 			continue
 		}
 		patternID := extractPatternID(clean)
@@ -1094,27 +1095,14 @@ func findAtlasNode(nodes []PatternAtlasNode, predicate func(PatternAtlasNode) bo
 	return PatternAtlasNode{}, false
 }
 
-func isStandaloneReadmeRoot(node PatternAtlasNode) bool {
-	return node.Level == 1 && strings.Contains(strings.ToLower(cleanMarkdownText(node.Heading)), "core conceptual specification")
-}
-
 func isEmbeddedReadmeRoot(node PatternAtlasNode) bool {
 	heading := strings.ToLower(cleanMarkdownText(node.Heading))
 	return node.Level == 1 && strings.Contains(heading, "first principles framework") && strings.Contains(heading, "readme")
 }
 
-func isPrefaceRoot(node PatternAtlasNode) bool {
-	return node.Level == 1 && strings.HasPrefix(strings.ToLower(cleanMarkdownText(node.Heading)), "preface")
-}
-
 func isTOCRoot(node PatternAtlasNode) bool {
 	heading := strings.ToLower(cleanMarkdownText(node.Heading))
 	return node.Level == 1 && (heading == "table of content" || heading == "table of contents")
-}
-
-func isPracticalUseRoot(node PatternAtlasNode) bool {
-	heading := strings.ToLower(cleanMarkdownText(node.Heading))
-	return node.Level == 2 && (heading == "practical-use cards" || heading == "practical use cards")
 }
 
 func sourceUnitSlug(value string) string {
