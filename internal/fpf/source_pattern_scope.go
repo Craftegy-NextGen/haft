@@ -90,39 +90,8 @@ func parsePatternScopeDeclarations(lines []string, atlas PatternAtlas) ([]patter
 
 		endLine := findPatternScopeEndLine(lines, markerLine, card.CardEndLine)
 		body := patternAtlasLineRange(lines, markerLine, endLine)
-		extensionID, extensionFound := extractPatternExtensionIDField(body)
-		if !extensionFound {
-			return nil, fmt.Errorf(
-				"pattern_scope_source_malformed[%s:%d]: PatternScopeId %s lacks GPatternExtensionId",
-				atlas.SourceRef,
-				declarationLine,
-				sourceID,
-			)
-		}
-		if extensionID != patternScopeExtensionID(sourceID) {
-			return nil, fmt.Errorf(
-				"pattern_scope_source_malformed[%s:%d]: PatternScopeId %s disagrees with GPatternExtensionId %s",
-				atlas.SourceRef,
-				declarationLine,
-				sourceID,
-				extensionID,
-			)
-		}
-		if !strings.Contains(body, "GoverningPatternId") {
-			return nil, fmt.Errorf(
-				"pattern_scope_source_malformed[%s:%d]: PatternScopeId %s lacks GoverningPatternId",
-				atlas.SourceRef,
-				declarationLine,
-				sourceID,
-			)
-		}
-		if !strings.Contains(body, "GPatternExtensionKind") {
-			return nil, fmt.Errorf(
-				"pattern_scope_source_malformed[%s:%d]: PatternScopeId %s lacks GPatternExtensionKind",
-				atlas.SourceRef,
-				declarationLine,
-				sourceID,
-			)
+		if err := validatePatternScopeBody(atlas.SourceRef, declarationLine, sourceID, body); err != nil {
+			return nil, err
 		}
 
 		key := sourceReferenceKey(sourceID)
@@ -150,19 +119,41 @@ func parsePatternScopeDeclarations(lines []string, atlas PatternAtlas) ([]patter
 }
 
 func extractPatternScopeIDField(line string) (string, bool) {
-	match := patternScopeIDFieldRE.FindStringSubmatch(line)
+	return firstCapture(patternScopeIDFieldRE, line)
+}
+
+func firstCapture(pattern *regexp.Regexp, text string) (string, bool) {
+	match := pattern.FindStringSubmatch(text)
 	if len(match) != 2 {
 		return "", false
 	}
 	return strings.TrimSpace(match[1]), true
 }
 
-func extractPatternExtensionIDField(body string) (string, bool) {
-	match := patternExtensionIDFieldRE.FindStringSubmatch(body)
-	if len(match) != 2 {
-		return "", false
+func patternScopeError(sourceRef string, line int, sourceID, detail string) error {
+	return fmt.Errorf(
+		"pattern_scope_source_malformed[%s:%d]: PatternScopeId %s %s",
+		sourceRef,
+		line,
+		sourceID,
+		detail,
+	)
+}
+
+// validatePatternScopeBody checks the source-owned fields of one declaration.
+// Layouts from 2026-08 declare no GPatternExtensionId line: the id is the suffix
+// of PatternScopeId. An explicit line must still agree with it.
+func validatePatternScopeBody(sourceRef string, line int, sourceID, body string) error {
+	extensionID, found := firstCapture(patternExtensionIDFieldRE, body)
+	if found && extensionID != patternScopeExtensionID(sourceID) {
+		return patternScopeError(sourceRef, line, sourceID, "disagrees with GPatternExtensionId "+extensionID)
 	}
-	return strings.TrimSpace(match[1]), true
+	for _, field := range []string{"GoverningPatternId", "GPatternExtensionKind"} {
+		if !strings.Contains(body, field) {
+			return patternScopeError(sourceRef, line, sourceID, "lacks "+field)
+		}
+	}
+	return nil
 }
 
 func findPatternScopeMarkerLine(lines []string, declarationLine int, sourceID string) (int, bool) {
