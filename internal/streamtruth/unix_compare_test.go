@@ -118,3 +118,24 @@ func TestUnixCompareWorkflowUsesTheFilter(t *testing.T) {
 		t.Fatal("unix-compare again compares by package and test name only, so a moved test looks lost")
 	}
 }
+
+// A stacked pull request has the previous pull request's branch as its base. A branch
+// filter on the pull_request trigger would give that PR no checks at all until its base
+// is merged into main, so neither workflow may restrict the base branch.
+func TestPullRequestChecksRunForAnyBaseBranchSoStackedPullRequestsAreChecked(t *testing.T) {
+	for _, file := range []string{".github/workflows/ci.yml", ".github/workflows/cross-platform.yml"} {
+		workflow := readTruthRepoFile(t, file)
+		start := strings.Index(workflow, "\n  pull_request:")
+		if start < 0 {
+			t.Fatalf("%s has no pull_request trigger", file)
+		}
+		end := strings.Index(workflow[start+1:], "\n  push:")
+		if end < 0 {
+			end = strings.Index(workflow[start+1:], "\n  workflow_dispatch:")
+		}
+		trigger := workflow[start : start+1+end]
+		if !strings.Contains(trigger, "branches: ['**']") {
+			t.Fatalf("%s pull_request trigger does not accept every base branch:\n%s", file, trigger)
+		}
+	}
+}

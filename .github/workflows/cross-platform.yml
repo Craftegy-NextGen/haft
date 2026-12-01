@@ -1,7 +1,8 @@
 # Fork-only cross-platform verification: the Windows port builds and is tested, and Linux and macOS behave as at
 # the base commit. Not part of any upstream proposal.
 #
-# Runs only when something is proposed for main, and on demand, so a merge is judged by:
+# Runs only when a pull request is proposed (to any base branch, so a stacked pull request is checked against the
+# one below it), and on demand, so a merge is judged by:
 #   required: hygiene, windows-build, windows-lint, unix-compare (Linux and macOS behave as at the base commit)
 #   informational: windows-test (set the repository variable HAFT_WINDOWS_TESTS_REQUIRED to true to require it)
 #
@@ -17,7 +18,8 @@ name: Cross-platform
 
 on:
   pull_request:
-    branches: [main]
+    # Any base branch: a stacked pull request is based on the previous one's branch and would get no checks otherwise.
+    branches: ['**']
     # labeled and unlabeled let adding or removing quick-ci start a run that honours it.
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
