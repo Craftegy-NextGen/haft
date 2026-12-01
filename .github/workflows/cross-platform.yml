@@ -8,7 +8,9 @@
 # The quick-ci pull request label opts a PR out of the three slow test jobs (windows-test, unix-test and
 # unix-compare), which together cost well over an hour of runner time per push. What still runs is hygiene,
 # windows-build and windows-lint here, plus Lint, the supported-target builds and the Linux Test & Build in ci.yml.
-# Use it for changes that cannot affect behaviour (docs, CI, comments). A PR that changes behaviour should not
+# The no-mac label is narrower: it drops only the macOS legs (the darwin build in ci.yml, the darwin test trees and
+# their comparison here), for when a macOS runner is unavailable. Main and manual runs always include macOS.
+# Use quick-ci for changes that cannot affect behaviour (docs, CI, comments). A PR that changes behaviour should not
 # carry it, because the Linux and macOS comparison is what guards that. Pushes to main and manual runs are never
 # quick: the label only exists on pull requests.
 name: Cross-platform
@@ -257,12 +259,9 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      # The no-mac pull request label drops the two macOS legs; unix-compare then judges Linux only.
       matrix:
-        include:
-          - { runner: ubuntu-latest, goos: linux,  tree: base }
-          - { runner: ubuntu-latest, goos: linux,  tree: head }
-          - { runner: macos-latest,  goos: darwin, tree: base }
-          - { runner: macos-latest,  goos: darwin, tree: head }
+        include: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'no-mac') && '[{"runner":"ubuntu-latest","goos":"linux","tree":"base"},{"runner":"ubuntu-latest","goos":"linux","tree":"head"}]' || '[{"runner":"ubuntu-latest","goos":"linux","tree":"base"},{"runner":"ubuntu-latest","goos":"linux","tree":"head"},{"runner":"macos-latest","goos":"darwin","tree":"base"},{"runner":"macos-latest","goos":"darwin","tree":"head"}]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -315,6 +314,9 @@ jobs:
     if: ${{ always() && !contains(github.event.pull_request.labels.*.name, 'quick-ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Operating systems whose base and head results must both exist. no-mac removes darwin.
+      OSES: ${{ contains(github.event.pull_request.labels.*.name, 'no-mac') && 'linux' || 'linux darwin' }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -329,7 +331,7 @@ jobs:
               | [.Package, .Test, .Action] | @tsv' "$1" | sort -u
           }
           status=0
-          for os in linux darwin; do
+          for os in $OSES; do
             base="gotest-$os-base-$HEAD_SHA/gotest.json"
             head="gotest-$os-head-$HEAD_SHA/gotest.json"
             if [ ! -s "$base" ] || [ ! -s "$head" ]; then echo "$os: missing results" >&2; status=1; continue; fi
