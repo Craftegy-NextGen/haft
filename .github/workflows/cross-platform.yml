@@ -166,10 +166,23 @@ jobs:
       run:
         shell: bash
     steps:
+      # The FPF submodules carry no .gitattributes, so Git for Windows would
+      # convert them to CRLF at checkout and every source digest would differ
+      # from the LF bytes the index was built from. The test profile below sets
+      # autocrlf=input too late: the working tree is already converted by then.
+      - name: Keep LF in every checkout, submodules included
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v6
         with:
           ref: ${{ env.HEAD_SHA }}
           submodules: true
+      - name: Fail when the pinned FPF source is not LF
+        run: |
+          crlf=$(git -C data/FPF ls-files --eol -- FPF-Spec.md Readme.md | awk '$2 !~ /^w\/lf$/')
+          if [ -n "$crlf" ]; then
+            printf 'data/FPF working tree is not LF:\n%s\n' "$crlf" >&2
+            exit 1
+          fi
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
