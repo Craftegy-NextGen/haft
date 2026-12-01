@@ -343,10 +343,10 @@ func TestCCppDetectModulesWithCompileCommands(t *testing.T) {
 	writeFile(t, root, "include/utils.h", "void helper();\n")
 
 	ccj := `[
-		{"directory": "` + root + `", "command": "gcc -Iinclude -c src/main.c -o main.o", "file": "src/main.c"},
-		{"directory": "` + root + `", "command": "gcc -Iinclude -c src/utils.c -o utils.o", "file": "src/utils.c"},
-		{"directory": "` + root + `", "command": "gcc -Iinclude -c src/net/socket.c -o net/socket.o", "file": "src/net/socket.c"},
-		{"directory": "` + root + `", "command": "gcc -Iinclude -c src/net/dns.c -o net/dns.o", "file": "src/net/dns.c"}
+		{"directory": "` + jsonPath(root) + `", "command": "gcc -Iinclude -c src/main.c -o main.o", "file": "src/main.c"},
+		{"directory": "` + jsonPath(root) + `", "command": "gcc -Iinclude -c src/utils.c -o utils.o", "file": "src/utils.c"},
+		{"directory": "` + jsonPath(root) + `", "command": "gcc -Iinclude -c src/net/socket.c -o net/socket.o", "file": "src/net/socket.c"},
+		{"directory": "` + jsonPath(root) + `", "command": "gcc -Iinclude -c src/net/dns.c -o net/dns.o", "file": "src/net/dns.c"}
 	]`
 	writeFile(t, root, "compile_commands.json", ccj)
 
@@ -464,7 +464,7 @@ func TestCCppParseImports(t *testing.T) {
 
 	// compile_commands.json with -I flag pointing to include/
 	ccj := `[
-		{"directory": "` + root + `", "command": "gcc -I` + root + `/include -c src/main.c -o main.o", "file": "src/main.c"}
+		{"directory": "` + jsonPath(root) + `", "command": "gcc -I` + jsonPath(root) + `/include -c src/main.c -o main.o", "file": "src/main.c"}
 	]`
 	writeFile(t, root, "compile_commands.json", ccj)
 
@@ -533,7 +533,7 @@ func TestCCppResolveIncludeWithSymlinks(t *testing.T) {
 
 	// -I flags use the real path
 	ccj := `[
-		{"directory": "` + realDir + `", "command": "gcc -I` + realDir + `/include -c src/main.c", "file": "src/main.c"}
+		{"directory": "` + jsonPath(realDir) + `", "command": "gcc -I` + jsonPath(realDir) + `/include -c src/main.c", "file": "src/main.c"}
 	]`
 	writeFile(t, realDir, "compile_commands.json", ccj)
 
@@ -571,7 +571,7 @@ func TestCCppHeaderOnlyModulesFromIncludeFlags(t *testing.T) {
 	writeFile(t, root, "third_party/lib/vendor.h", "void vendor();\n")
 
 	ccj := `[
-		{"directory": "` + root + `", "command": "gcc -I` + root + `/include -I` + root + `/third_party/lib -c src/main.c", "file": "src/main.c"}
+		{"directory": "` + jsonPath(root) + `", "command": "gcc -I` + jsonPath(root) + `/include -I` + jsonPath(root) + `/third_party/lib -c src/main.c", "file": "src/main.c"}
 	]`
 	writeFile(t, root, "compile_commands.json", ccj)
 
@@ -1229,6 +1229,13 @@ func findRepoRoot(t *testing.T, repoName string) string {
 }
 
 // --- helpers ---
+
+// jsonPath renders a filesystem path for embedding in a JSON string literal.
+// Forward slashes are valid on every OS, while a raw Windows drive path would
+// turn each backslash into an invalid JSON escape.
+func jsonPath(p string) string {
+	return filepath.ToSlash(p)
+}
 
 func writeFile(t *testing.T, root, path, content string) {
 	t.Helper()
