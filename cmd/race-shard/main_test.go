@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/m0n0x41d/haft/internal/racequalification"
+	"github.com/m0n0x41d/haft/internal/racequalification/discovery"
 )
 
 func TestPlanModeDiscoversAndWritesPlanWithoutRunningTests(t *testing.T) {
@@ -206,54 +207,6 @@ func TestExactTopLevelPatternEscapesEveryNameAsRegexLiteral(t *testing.T) {
 	}
 	if pattern != `^(?:ExampleDot\.Name|FuzzRoundTrip|TestA\+B)$` {
 		t.Fatalf("pattern = %q", pattern)
-	}
-}
-
-func TestParseTopLevelTestsRejectsSubtestIdentity(t *testing.T) {
-	t.Parallel()
-
-	_, err := parseTopLevelTests(
-		[]byte("TestParent/child\n"),
-		currentCLIPackage,
-	)
-	if err == nil || !strings.Contains(err.Error(), "subtests remain") {
-		t.Fatalf("error = %v, want subtest rejection", err)
-	}
-}
-
-func TestParseTopLevelTestsIncludesFuzzTargets(t *testing.T) {
-	t.Parallel()
-
-	tests, err := parseTopLevelTests(
-		[]byte("TestParent\nExample_partition\nFuzzRoundTrip\n"),
-		currentCLIPackage,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := tests[len(tests)-1].String(); got != "FuzzRoundTrip" {
-		t.Fatalf("last discovered target = %q, want FuzzRoundTrip", got)
-	}
-}
-
-func TestDesktopExclusionUsesAnExactPathSegment(t *testing.T) {
-	t.Parallel()
-
-	for _, packagePath := range []string{
-		"github.com/m0n0x41d/haft/desktop",
-		"github.com/m0n0x41d/haft/desktop/backend",
-	} {
-		if !isDesktopPackage(packagePath) {
-			t.Fatalf("%q was not excluded", packagePath)
-		}
-	}
-	for _, packagePath := range []string{
-		"github.com/m0n0x41d/haft/desktopish",
-		"github.com/m0n0x41d/haft/internal/desktop_adapter",
-	} {
-		if isDesktopPackage(packagePath) {
-			t.Fatalf("%q was excluded without a desktop path segment", packagePath)
-		}
 	}
 }
 
@@ -503,11 +456,12 @@ func TestSplitFixturePipelineDiscoversBuildsValidatesAndExecutesTopLevelWork(
 	} {
 		testCase := testCase
 		t.Run(testCase.name, func(t *testing.T) {
-			discovery, err := discoverPackageClosure(
+			discovery, err := discovery.Discover(
 				context.Background(),
 				executor,
 				testCase.packagePath,
 				[]string{testCase.packagePath},
+				true,
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -1188,8 +1142,8 @@ func TestRealCurrentPlanIsStableAndCoversDiscoveredNonDesktopClosure(t *testing.
 		t.Fatal(err)
 	}
 	wantPackages := 0
-	for _, packagePath := range nonEmptyLines(rawList) {
-		if !isDesktopPackage(packagePath) {
+	for _, packagePath := range discovery.NonEmptyLines(rawList) {
+		if !discovery.IsDesktopPackage(packagePath) {
 			wantPackages++
 		}
 	}
@@ -1360,20 +1314,6 @@ func TestAutomaticCommandParallelismBoundsAggregateTestCPUCapacity(t *testing.T)
 				workers*racequalification.CurrentCommandGOMAXPROCS,
 				logicalCPUs,
 			)
-		}
-	}
-}
-
-func TestCanonicalSplitPackageSetRejectsMissingOrderAndDuplicates(t *testing.T) {
-	t.Parallel()
-
-	for _, packagePaths := range [][]string{
-		nil,
-		{"example.test/zeta", "example.test/alpha"},
-		{"example.test/same", "example.test/same"},
-	} {
-		if _, err := canonicalSplitPackageSet(packagePaths); err == nil {
-			t.Fatalf("canonicalSplitPackageSet(%#v) error = nil", packagePaths)
 		}
 	}
 }

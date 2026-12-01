@@ -21,12 +21,12 @@ import (
 	"time"
 
 	"github.com/m0n0x41d/haft/internal/racequalification"
+	"github.com/m0n0x41d/haft/internal/racequalification/discovery"
 )
 
 const (
 	currentCLIPackage = "github.com/m0n0x41d/haft/internal/cli"
 	runSchema         = "haft.race-qualification.run/v1"
-	listParallelism   = 4
 
 	modePlan      = "plan"
 	modeShard     = "shard"
@@ -470,239 +470,13 @@ func discover(
 	ctx context.Context,
 	executor commandExecutor,
 ) (racequalification.Discovery, error) {
-	return discoverPackageClosure(
+	return discovery.Discover(
 		ctx,
 		executor,
 		"./...",
 		racequalification.CurrentSplitPackagePaths(),
+		true,
 	)
-}
-
-func discoverPackageClosure(
-	ctx context.Context,
-	executor commandExecutor,
-	packagePattern string,
-	splitPackagePaths []string,
-) (racequalification.Discovery, error) {
-	packageOutput, err := executor.Output(
-		ctx,
-		"go",
-		"list",
-		"-race",
-		packagePattern,
-	)
-	if err != nil {
-		return racequalification.Discovery{}, fmt.Errorf(
-			"discover Go package closure: %w",
-			err,
-		)
-	}
-	rawPackages := nonEmptyLines(packageOutput)
-	wholePackages := make(
-		[]racequalification.PackageID,
-		0,
-		len(rawPackages),
-	)
-	requestedSplitPackages, err := canonicalSplitPackageSet(splitPackagePaths)
-	if err != nil {
-		return racequalification.Discovery{}, err
-	}
-	discoveredSplitPackages := make(map[string]struct{}, len(requestedSplitPackages))
-	for _, rawPackage := range rawPackages {
-		if isDesktopPackage(rawPackage) {
-			continue
-		}
-		if _, split := requestedSplitPackages[rawPackage]; split {
-			discoveredSplitPackages[rawPackage] = struct{}{}
-			continue
-		}
-		packageID, err := racequalification.NewPackageID(rawPackage)
-		if err != nil {
-			return racequalification.Discovery{}, fmt.Errorf(
-				"discover package %q: %w",
-				rawPackage,
-				err,
-			)
-		}
-		wholePackages = append(wholePackages, packageID)
-	}
-	splitPackages := make(
-		[]racequalification.SplitPackageDiscovery,
-		0,
-		len(requestedSplitPackages),
-	)
-	for _, splitPackagePath := range splitPackagePaths {
-		if _, found := discoveredSplitPackages[splitPackagePath]; !found {
-			return racequalification.Discovery{}, fmt.Errorf(
-				"split package %q is absent from the Go package closure",
-				splitPackagePath,
-			)
-		}
-	}
-	testLists, err := discoverSplitPackageTests(
-		ctx,
-		executor,
-		splitPackagePaths,
-	)
-	if err != nil {
-		return racequalification.Discovery{}, err
-	}
-	for index, splitPackagePath := range splitPackagePaths {
-		splitPackage, err := racequalification.NewPackageID(splitPackagePath)
-		if err != nil {
-			return racequalification.Discovery{}, err
-		}
-		splitPackages = append(
-			splitPackages,
-			racequalification.SplitPackageDiscovery{
-				Package:       splitPackage,
-				TopLevelTests: testLists[index],
-			},
-		)
-	}
-	return racequalification.Discovery{
-		WholePackages: wholePackages,
-		SplitPackages: splitPackages,
-	}, nil
-}
-
-type splitPackageTestResult struct {
-	index  int
-	output []byte
-	err    error
-}
-
-func discoverSplitPackageTests(
-	ctx context.Context,
-	executor commandExecutor,
-	packagePaths []string,
-) ([][]racequalification.TopLevelTestID, error) {
-	jobs := make(chan int)
-	results := make(chan splitPackageTestResult, len(packagePaths))
-	workerCount := min(listParallelism, len(packagePaths))
-	var workers sync.WaitGroup
-	for range workerCount {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			for index := range jobs {
-				output, err := executor.Output(
-					ctx,
-					"go",
-					"test",
-					"-race",
-					"-list",
-					"^(Test|Example|Fuzz)",
-					packagePaths[index],
-				)
-				results <- splitPackageTestResult{
-					index:  index,
-					output: output,
-					err:    err,
-				}
-			}
-		}()
-	}
-	go func() {
-		for index := range packagePaths {
-			jobs <- index
-		}
-		close(jobs)
-		workers.Wait()
-		close(results)
-	}()
-
-	rawResults := make([]splitPackageTestResult, len(packagePaths))
-	for result := range results {
-		rawResults[result.index] = result
-	}
-	testLists := make(
-		[][]racequalification.TopLevelTestID,
-		len(packagePaths),
-	)
-	for index, result := range rawResults {
-		packagePath := packagePaths[index]
-		if result.err != nil {
-			return nil, fmt.Errorf(
-				"discover platform-visible tests for %q: %w",
-				packagePath,
-				result.err,
-			)
-		}
-		testIDs, err := parseTopLevelTests(result.output, packagePath)
-		if err != nil {
-			return nil, err
-		}
-		testLists[index] = testIDs
-	}
-	return testLists, nil
-}
-
-func canonicalSplitPackageSet(
-	packagePaths []string,
-) (map[string]struct{}, error) {
-	if len(packagePaths) == 0 {
-		return nil, fmt.Errorf("at least one split package is required")
-	}
-	if !slices.IsSorted(packagePaths) {
-		return nil, fmt.Errorf("split packages must be canonically sorted")
-	}
-	result := make(map[string]struct{}, len(packagePaths))
-	for _, packagePath := range packagePaths {
-		if _, exists := result[packagePath]; exists {
-			return nil, fmt.Errorf("split package %q is repeated", packagePath)
-		}
-		result[packagePath] = struct{}{}
-	}
-	return result, nil
-}
-
-func nonEmptyLines(output []byte) []string {
-	lines := strings.Split(strings.ReplaceAll(string(output), "\r\n", "\n"), "\n")
-	result := make([]string, 0, len(lines))
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			result = append(result, line)
-		}
-	}
-	return result
-}
-
-func isDesktopPackage(packagePath string) bool {
-	return strings.HasSuffix(packagePath, "/desktop") ||
-		strings.Contains(packagePath, "/desktop/")
-}
-
-func parseTopLevelTests(
-	output []byte,
-	splitPackagePath string,
-) ([]racequalification.TopLevelTestID, error) {
-	lines := nonEmptyLines(output)
-	tests := make([]racequalification.TopLevelTestID, 0, len(lines))
-	for _, line := range lines {
-		if !strings.HasPrefix(line, "Test") &&
-			!strings.HasPrefix(line, "Example") &&
-			!strings.HasPrefix(line, "Fuzz") {
-			continue
-		}
-		testID, err := racequalification.NewTopLevelTestID(line)
-		if err != nil {
-			return nil, fmt.Errorf(
-				"discover top-level test %q: %w",
-				line,
-				err,
-			)
-		}
-		tests = append(tests, testID)
-	}
-	if len(tests) == 0 {
-		return nil, fmt.Errorf(
-			"split package %q exposed no top-level Test, Example, or Fuzz target",
-			splitPackagePath,
-		)
-	}
-	return tests, nil
 }
 
 func (app application) executeAll(
