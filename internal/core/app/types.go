@@ -209,7 +209,7 @@ func published(r Result, v store.Result) Result {
 	return r
 }
 
-// Failed is shared transport signalling. Structured data remains available even
+// Failed is shared transport signaling. Structured data remains available even
 // when a write conflicts or a runner observation cannot establish a pass.
 func (r Result) Failed() bool {
 	for _, d := range r.Diagnostics {
