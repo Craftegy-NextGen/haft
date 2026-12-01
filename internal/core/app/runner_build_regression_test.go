@@ -307,6 +307,12 @@ func runnerSelectedInputs(t *testing.T, root string, raw []byte) map[string]bool
 		if pkg.Dir == "" { // Synthetic packages have no filesystem directory.
 			continue
 		}
+		// A directory on another volume is outside the root (a Go toolchain beside a project on a
+		// different drive), and it needs no resolving: on the Windows runner the toolchain sits behind
+		// an irregular reparse point that filepath.EvalSymlinks reports as "cannot find the path".
+		if filepath.VolumeName(pkg.Dir) != filepath.VolumeName(root) {
+			continue
+		}
 		physical, err := filepath.EvalSymlinks(pkg.Dir)
 		if err != nil {
 			t.Fatalf("resolve go list package directory %q (under root %q): %v", pkg.Dir, root, err)
