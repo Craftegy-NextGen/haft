@@ -244,11 +244,11 @@ func TestRunnerBuildAgreesWithGoSelectedTestPackages(t *testing.T) {
 	}
 	physical, err := filepath.EvalSymlinks(s.Root)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("resolve project root %q: %v", s.Root, err)
 	}
 	linked := filepath.Join(t.TempDir(), "project-link")
 	if err := os.Symlink(physical, linked); err != nil {
-		t.Fatal(err)
+		t.Fatalf("link %q to %q: %v", linked, physical, err)
 	}
 	var actual map[string]bool
 	for _, root := range []string{s.Root, physical, linked} {
@@ -285,10 +285,11 @@ func TestRunnerBuildAgreesWithGoSelectedTestPackages(t *testing.T) {
 
 func runnerSelectedInputs(t *testing.T, root string, raw []byte) map[string]bool {
 	t.Helper()
-	root, err := filepath.EvalSymlinks(root)
+	resolved, err := filepath.EvalSymlinks(root)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("resolve selected-input root %q: %v", root, err)
 	}
+	root = resolved
 	actual := map[string]bool{}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	for {
@@ -308,14 +309,14 @@ func runnerSelectedInputs(t *testing.T, root string, raw []byte) map[string]bool
 		}
 		physical, err := filepath.EvalSymlinks(pkg.Dir)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("resolve go list package directory %q (under root %q): %v", pkg.Dir, root, err)
 		}
 		if filepath.VolumeName(physical) != filepath.VolumeName(root) {
 			continue // another volume (GOROOT beside a project on a different drive) is outside the root; Rel cannot relate it
 		}
 		dir, err := filepath.Rel(root, physical)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("relate %q to root %q: %v", physical, root, err)
 		}
 		if dir == ".." || strings.HasPrefix(dir, ".."+string(filepath.Separator)) {
 			continue
