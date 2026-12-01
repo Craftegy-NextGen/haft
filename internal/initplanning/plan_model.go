@@ -248,7 +248,7 @@ func NewCoreFileEffect(
 	}
 	if kind == CoreFilePreserve &&
 		(renderedDigest != expectedDigest ||
-			mode.Perm() != expectedMode.Perm()) {
+			!ObservedModeMatches(expectedMode, mode)) {
 		return CoreFileEffect{}, fmt.Errorf(
 			"core file preserve must keep exact bytes and mode",
 		)

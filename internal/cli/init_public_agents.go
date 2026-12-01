@@ -223,7 +223,7 @@ func observePublicAgentSkillsEffect(
 	)
 	kind := publicAgentSkillsReplace
 	if digest == output.Digest() &&
-		publicExactFileModeCurrent(info.Mode(), output.Mode()) {
+		initplanning.ObservedModeMatches(info.Mode(), output.Mode()) {
 		kind = publicAgentSkillsPreserve
 	}
 	return publicAgentSkillsEffect{
