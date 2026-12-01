@@ -4,11 +4,20 @@
 # Runs only when something is proposed for main, and on demand, so a merge is judged by:
 #   required: hygiene, windows-build, windows-lint, unix-compare (Linux and macOS behave as at the base commit)
 #   informational: windows-test (set the repository variable HAFT_WINDOWS_TESTS_REQUIRED to true to require it)
+#
+# The quick-ci pull request label opts a PR out of the three slow test jobs (windows-test, unix-test and
+# unix-compare), which together cost well over an hour of runner time per push. What still runs is hygiene,
+# windows-build and windows-lint here, plus Lint, the supported-target builds and the Linux Test & Build in ci.yml.
+# Use it for changes that cannot affect behaviour (docs, CI, comments). A PR that changes behaviour should not
+# carry it, because the Linux and macOS comparison is what guards that. Pushes to main and manual runs are never
+# quick: the label only exists on pull requests.
 name: Cross-platform
 
 on:
   pull_request:
     branches: [main]
+    # labeled and unlabeled let adding or removing quick-ci start a run that honours it.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 concurrency:
@@ -154,6 +163,7 @@ jobs:
 
   windows-test:
     name: Windows tests (${{ matrix.wave }})
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'quick-ci') }}
     needs: [windows-build]
     runs-on: windows-2025
     timeout-minutes: 150
@@ -247,6 +257,7 @@ jobs:
 
   unix-test:
     name: ${{ matrix.goos }} tests (${{ matrix.tree }})
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'quick-ci') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     strategy:
@@ -316,7 +327,7 @@ jobs:
   unix-compare:
     name: Linux and macOS unchanged (main vs head)
     needs: [unix-test]
-    if: ${{ always() }}
+    if: ${{ always() && !contains(github.event.pull_request.labels.*.name, 'quick-ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
