@@ -459,3 +459,22 @@ func TestTestAndBuildRunsTheShardedContourAndStillWritesCoverage(t *testing.T) {
 		t.Fatal("ci.yml again collects coverage with one go test call; internal/cli is a 25 minute serial chain there")
 	}
 }
+
+func TestNoMacLabelDropsOnlyTheMacOSLegs(t *testing.T) {
+	for _, file := range []string{
+		".github/workflows/ci.yml",
+		".github/workflows/cross-platform.yml",
+	} {
+		workflow := readTruthRepoFile(t, file)
+		if !strings.Contains(workflow, "'no-mac'") {
+			t.Fatalf("%s does not honour the no-mac label", file)
+		}
+		if !strings.Contains(workflow, `"runner":"macos-latest"`) {
+			t.Fatalf("%s lost its macOS legs when the label is absent", file)
+		}
+	}
+	compare := readTruthRepoFile(t, ".github/workflows/cross-platform.yml")
+	if !strings.Contains(compare, "for os in $OSES; do") {
+		t.Fatal("unix-compare must judge only the operating systems that ran")
+	}
+}

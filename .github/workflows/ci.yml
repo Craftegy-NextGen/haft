@@ -119,11 +119,10 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # The no-mac pull request label drops the macOS leg (a macOS runner can be unavailable
+      # for the whole timeout). Pushes to main never carry it, so main always builds darwin.
       matrix:
-        include:
-          - { runner: ubuntu-latest,    goos: linux,  goarch: amd64 }
-          - { runner: ubuntu-24.04-arm, goos: linux,  goarch: arm64 }
-          - { runner: macos-latest,     goos: darwin, goarch: arm64 }
+        include: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'no-mac') && '[{"runner":"ubuntu-latest","goos":"linux","goarch":"amd64"},{"runner":"ubuntu-24.04-arm","goos":"linux","goarch":"arm64"}]' || '[{"runner":"ubuntu-latest","goos":"linux","goarch":"amd64"},{"runner":"ubuntu-24.04-arm","goos":"linux","goarch":"arm64"},{"runner":"macos-latest","goos":"darwin","goarch":"arm64"}]') }}
     steps:
       - uses: actions/checkout@v6
         with:
