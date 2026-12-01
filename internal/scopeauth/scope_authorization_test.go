@@ -135,7 +135,18 @@ func TestAuthorizeWorkspaceDiffEmptyScopeRefusesApply(t *testing.T) {
 
 func testPathFacts() PathFacts {
 	return PathFacts{
-		WorkspaceRoot: filepath.Join("/", "tmp", "haft-workspace"),
-		ProjectRoot:   filepath.Join("/", "tmp", "haft-project"),
+		WorkspaceRoot: absoluteTestRoot("haft-workspace"),
+		ProjectRoot:   absoluteTestRoot("haft-project"),
 	}
+}
+
+// absoluteTestRoot returns an absolute directory path on every OS. A rooted
+// path without a drive letter, such as the one filepath.Join("/", "tmp") builds,
+// is not absolute on Windows.
+func absoluteTestRoot(name string) string {
+	root, err := filepath.Abs(filepath.Join(string(filepath.Separator), "tmp", name))
+	if err != nil {
+		panic(err)
+	}
+	return root
 }

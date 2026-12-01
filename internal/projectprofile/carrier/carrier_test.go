@@ -179,7 +179,7 @@ func TestDecodeFailsClosedForMalformedUnknownOrAmbiguousCarrier(t *testing.T) {
 		"relative project root": replaceFixture(
 			t,
 			"declared-software.yaml",
-			"/workspace/haft",
+			fixtureProjectRoot,
 			"relative/project",
 		),
 		"candidate provenance": replaceFixture(
@@ -215,13 +215,28 @@ func TestDecodeRejectsScopePayloadDigestThatDoesNotMatchScopes(t *testing.T) {
 	}
 }
 
+// posixFixtureRoot is the project root the YAML fixtures were written with.
+// The decoder requires an OS-native canonical absolute path, and a rooted path
+// without a drive letter is not absolute on Windows.
+const posixFixtureRoot = "/workspace/haft"
+
+// fixtureProjectRoot is posixFixtureRoot in the form valid on this OS: the same
+// string on Unix, and the drive-qualified path on Windows.
+var fixtureProjectRoot = func() string {
+	root, err := filepath.Abs(posixFixtureRoot)
+	if err != nil {
+		panic(err)
+	}
+	return root
+}()
+
 func readFixture(t *testing.T, name string) []byte {
 	t.Helper()
 	content, err := os.ReadFile(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatalf("read fixture %s: %v", name, err)
 	}
-	return content
+	return bytes.ReplaceAll(content, []byte(posixFixtureRoot), []byte(fixtureProjectRoot))
 }
 
 func replaceFixture(t *testing.T, name, old, replacement string) []byte {
