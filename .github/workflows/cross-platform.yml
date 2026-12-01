@@ -318,6 +318,10 @@ jobs:
       # Operating systems whose base and head results must both exist. no-mac removes darwin.
       OSES: ${{ contains(github.event.pull_request.labels.*.name, 'no-mac') && 'linux' || 'linux darwin' }}
     steps:
+      # Only the comparison filter is needed from the tree.
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/ci
       - uses: actions/download-artifact@v4
         with:
           pattern: gotest-*-${{ env.HEAD_SHA }}
@@ -343,7 +347,9 @@ jobs:
             awk -F'\t' '$3 == "fail" {print $1 "\t" $2}' "$os-base.tsv" | sort -u > "$os-base-fail"
             comm -12 "$os-base-fail" "$os-head-fail" > "$os-failing-both"
             cut -f1,2 "$os-base.tsv" | sort -u > "$os-base-all"
-            comm -23 "$os-base-pass" "$os-head-pass" > "$os-regressed"
+            # A test that passes at head under a different package is a move, not a loss
+            # (scripts/ci/lost-tests.awk); a name that is gone, or a package that lost one, is reported.
+            awk -F '	' -f "$GITHUB_WORKSPACE/scripts/ci/lost-tests.awk" "$os-head-pass" "$os-base-pass" > "$os-regressed"
             comm -23 "$os-head-fail" "$os-base-all" > "$os-new-failing"
             {
               echo "### $os: main vs head"
