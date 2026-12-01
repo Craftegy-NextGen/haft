@@ -224,19 +224,30 @@ func TestRaceTasksKeepCriticalLocalAndFullCIContoursDistinct(t *testing.T) {
 func TestManualP13DoesNotAlsoStartTheFullCIMatrix(t *testing.T) {
 	workflow := readTruthRepoFile(t, ".github/workflows/ci.yml")
 	const exclusion = "github.event_name != 'workflow_dispatch' || !inputs.run_p13"
-	if count := strings.Count(workflow, exclusion); count != 5 {
+	// One guard per full-CI job: test-and-build, supported-target-build,
+	// race-plan, race-shard, race-tests and lint. Add a job to this list
+	// and to the count together.
+	const fullCIJobs = 6
+	if count := strings.Count(workflow, exclusion); count != fullCIJobs {
 		t.Fatalf(
-			"full CI jobs excluding manual P13 = %d, want 5 exact guards",
+			"full CI jobs excluding manual P13 = %d, want %d exact guards",
 			count,
+			fullCIJobs,
 		)
 	}
+	// The supported-target build stays a job of its own, but the race matrix
+	// does not wait for it: that build includes a macOS runner, and waiting
+	// held every race shard behind a runner that can starve (refs #11).
 	for _, required := range []string{
 		"supported-target-build:",
-		"needs: [supported-target-build]",
+		"needs: [race-plan]",
 	} {
 		if !strings.Contains(workflow, required) {
-			t.Fatalf("race matrix omits supported-target build gate %q", required)
+			t.Fatalf("race matrix omits %q", required)
 		}
+	}
+	if strings.Contains(workflow, "needs: [supported-target-build") {
+		t.Fatal("race matrix must not wait for the supported-target build")
 	}
 }
 
