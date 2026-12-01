@@ -108,3 +108,30 @@ func runWithSplit(t *testing.T, args []string, fake *fakeExecutor) int {
 	config.SplitPackages = []string{"example.test/b"}
 	return runConfigured(context.Background(), config, fake, io.Discard, io.Discard)
 }
+
+func TestLocalExecutorReportsExitCodesAndStartFailuresDistinctly(t *testing.T) {
+	t.Parallel()
+
+	executor := localExecutor{directory: t.TempDir()}
+
+	var output strings.Builder
+	code, err := executor.Run(context.Background(), &output, []string{"go", "env", "GOOS"})
+	if err != nil || code != 0 || strings.TrimSpace(output.String()) == "" {
+		t.Fatalf("go env GOOS: code=%d err=%v output=%q", code, err, output.String())
+	}
+
+	output.Reset()
+	code, err = executor.Run(context.Background(), &output, []string{"go", "no-such-subcommand"})
+	if err != nil || code == 0 || output.Len() == 0 {
+		t.Fatalf("failing go command: code=%d err=%v output=%q, want a non-zero exit with output and no start error", code, err, output.String())
+	}
+
+	if _, err := executor.Run(context.Background(), io.Discard, []string{"definitely-not-a-program-test-shard"}); err == nil {
+		t.Fatal("a program that cannot start was reported as an exit code")
+	}
+
+	listed, err := executor.Output(context.Background(), "go", "env", "GOOS")
+	if err != nil || strings.TrimSpace(string(listed)) == "" {
+		t.Fatalf("Output: %q, %v", listed, err)
+	}
+}
