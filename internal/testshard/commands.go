@@ -21,6 +21,10 @@ type Options struct {
 	// CoverDir is where each command writes its coverage profile. Empty means
 	// no coverage is collected.
 	CoverDir string
+
+	// PackageParallelism is `go test -p`, how many packages one command runs at
+	// once. Zero leaves the Go default. It must not be negative.
+	PackageParallelism int
 }
 
 // Command is one `go test` invocation.
@@ -33,6 +37,10 @@ type Command struct {
 
 	// CoverProfile is the file Argv makes `go test` write, or empty.
 	CoverProfile string
+
+	// Split reports that the command runs an exact set of top-level tests of
+	// one package, which is the long, serial kind of work.
+	Split bool
 }
 
 // CommandsForShard returns the commands that run exactly the work of shard:
@@ -44,6 +52,9 @@ func CommandsForShard(
 ) ([]Command, error) {
 	if options.Timeout <= 0 {
 		return nil, fmt.Errorf("test timeout must be positive")
+	}
+	if options.PackageParallelism < 0 {
+		return nil, fmt.Errorf("package parallelism must not be negative")
 	}
 
 	var wholePackages []string
@@ -97,6 +108,9 @@ func newCommand(
 		"-skip",
 		racequalification.ConsolidatedP13SkipPattern,
 	}
+	if options.PackageParallelism > 0 {
+		argv = append(argv, fmt.Sprintf("-p=%d", options.PackageParallelism))
+	}
 	profile := ""
 	if options.CoverDir != "" {
 		profile = filepath.Join(options.CoverDir, label+".out")
@@ -109,5 +123,6 @@ func newCommand(
 		Label:        label,
 		Argv:         append(argv, packages...),
 		CoverProfile: profile,
+		Split:        runPattern != "",
 	}
 }

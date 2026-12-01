@@ -211,3 +211,28 @@ func TestANonPositiveTimeoutIsRefused(t *testing.T) {
 		t.Fatal("zero timeout accepted")
 	}
 }
+
+func TestPackageParallelismIsPassedToGoTestOnlyWhenSet(t *testing.T) {
+	t.Parallel()
+
+	built, err := racequalification.Build(discoveryFixture(t), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shard, _ := built.Shard(0)
+	for _, parallel := range []int{0, 2} {
+		commands, err := CommandsForShard(shard, Options{Timeout: time.Minute, PackageParallelism: parallel})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, command := range commands {
+			has := slices.Contains(command.Argv, "-p=2")
+			if has != (parallel == 2) || (parallel == 0 && slices.ContainsFunc(command.Argv, func(a string) bool { return strings.HasPrefix(a, "-p=") })) {
+				t.Fatalf("parallel=%d: argv %v", parallel, command.Argv)
+			}
+		}
+	}
+	if _, err := CommandsForShard(shard, Options{Timeout: time.Minute, PackageParallelism: -1}); err == nil {
+		t.Fatal("negative package parallelism accepted")
+	}
+}
