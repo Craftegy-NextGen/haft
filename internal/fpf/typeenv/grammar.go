@@ -3,7 +3,6 @@ package typeenv
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/m0n0x41d/haft/internal/fpf"
@@ -364,26 +363,7 @@ const (
 )
 
 func (kind C3ContractKind) String() string {
-	switch kind {
-	case C3SubkindRelationContract:
-		return "subkind_relation"
-	case C3SubkindOrderContract:
-		return "subkind_order"
-	case C3KindSignatureContract:
-		return "kind_signature"
-	case C3KindClassificationJudgementContract:
-		return "kind_classification_judgement"
-	case C3KindExtensionContract:
-		return "kind_extension"
-	case C3KindBridgeContract:
-		return "kind_bridge"
-	case C3RoleMaskContract:
-		return "role_mask"
-	case C3KindGuardSeparationContract:
-		return "kind_guard_separation"
-	default:
-		return ""
-	}
+	return c3ContractDescriptors[kind].name
 }
 
 // C3ContractDeclaration retains the exact source unit and the authored
@@ -535,12 +515,12 @@ func parseSlotRules(unit fpf.SourceUnit) GrammarOutcome {
 }
 
 type currentRelationGrammarSpec struct {
-	signatureSourceID string
-	semanticsSourceID string
-	relationName      string
-	signatureName     string
-	slots             []currentRelationSlotSpec
-	semanticWitnesses []string
+	signatureSourceID       string
+	semanticsSourceID       string
+	relationName            string
+	signatureName           string
+	slotEditions            [][]currentRelationSlotSpec
+	semanticWitnessEditions [][]string
 }
 
 type currentRelationSlotSpec struct {
@@ -556,48 +536,63 @@ func currentRelationGrammarSpecs() []currentRelationGrammarSpec {
 			semanticsSourceID: "C.2.1:4.2.2",
 			relationName:      "EpistemeConstitutionRelation",
 			signatureName:     "EpistemeConstitutionRelationSignature",
-			slots: []currentRelationSlotSpec{
+			slotEditions: [][]currentRelationSlotSpec{{
 				{slotKind: "ClaimGraphSlot", valueKind: "U.ClaimGraph", refMode: "ByValue"},
 				{slotKind: "EntityOfConcernSlot", valueKind: "U.Entity", refMode: "U.EntityRef"},
 				{slotKind: "ReferenceSchemeSlot", valueKind: "U.ReferenceScheme", refMode: "ByValue"},
-			},
-			semanticWitnesses: []string{
+			}},
+			semanticWitnessEditions: [][]string{{
 				"`EpistemeConstitutionRelation` obtains exactly when",
 				"relation occurrence is participant-determined",
-			},
+			}},
 		},
 		{
 			signatureSourceID: "C.2.1:4.3",
 			semanticsSourceID: "C.2.1:4.3",
 			relationName:      "EpistemeEmpiricalGroundingRelation",
 			signatureName:     "EpistemeEmpiricalGroundingRelationSignature",
-			slots: []currentRelationSlotSpec{
+			slotEditions: [][]currentRelationSlotSpec{{
 				{slotKind: "GroundedEpistemeSlot", valueKind: "U.Episteme", refMode: "U.EpistemeRef"},
 				{slotKind: "GroundingHolonSlot", valueKind: "U.Holon", refMode: "U.HolonRef"},
-			},
-			semanticWitnesses: []string{
+			}},
+			semanticWitnessEditions: [][]string{{
 				"`EpistemeEmpiricalGroundingRelation` over participants `(E,H)`",
 				"with `covered=C`",
 				"obtains exactly while every empirical claim",
 				"One occurrence is identified by `<episteme, exact covered claim subgraph, grounding holon,",
 				"maximal continuous interval during which the complete coverage predicate is true>`",
-			},
+			}},
 		},
 		{
 			signatureSourceID: "C.2.1:4.5",
 			semanticsSourceID: "C.2.1:4.5",
 			relationName:      "EpistemeEditionRelation",
 			signatureName:     "EpistemeEditionRelationSignature",
-			slots: []currentRelationSlotSpec{
+			slotEditions: [][]currentRelationSlotSpec{{
 				{slotKind: "EarlierEpistemeSlot", valueKind: "U.Episteme", refMode: "U.EpistemeRef"},
 				{slotKind: "LaterEpistemeSlot", valueKind: "U.Episteme", refMode: "U.EpistemeRef"},
-			},
-			semanticWitnesses: []string{
+			}},
+			semanticWitnessEditions: [][]string{{
 				"The relation obtains when",
 				"One occurrence is participant-determined",
-			},
+			}},
 		},
 	}
+}
+
+func (spec currentRelationGrammarSpec) acceptsSemantics(body string) bool {
+	if len(spec.semanticWitnessEditions) == 0 {
+		panic(fmt.Sprintf("typeenv: relation grammar spec %s has no semanticWitnessEditions", spec.semanticsSourceID))
+	}
+	for _, witnesses := range spec.semanticWitnessEditions {
+		if len(witnesses) == 0 {
+			panic(fmt.Sprintf("typeenv: relation grammar spec %s has empty semantic witness edition", spec.semanticsSourceID))
+		}
+		if len(missingSourceCues(body, witnesses)) == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func parseCurrentRelationSignature(unit fpf.SourceUnit) GrammarOutcome {
@@ -633,48 +628,9 @@ func parseExpectedRelationSignature(
 		)
 	}
 	matches := currentRelationSlotRowRE.FindAllStringSubmatch(unit.Body, -1)
-	if len(matches) != len(spec.slots) {
-		return malformedGrammar(
-			unit,
-			"relation_signature_slot_table_malformed",
-			"recognized C.2.1 relation declaration has an incomplete or unknown SlotSpec table",
-		)
-	}
-	expected := make(map[string]currentRelationSlotSpec, len(spec.slots))
-	for _, slot := range spec.slots {
-		expected[slot.slotKind] = slot
-	}
-	slots := make([]SymbolicRelationSlotSpec, 0, len(matches))
-	seen := make(map[string]struct{}, len(matches))
-	for _, match := range matches {
-		slotKind := strings.TrimSpace(match[1])
-		participantMeaning := strings.TrimSpace(match[2])
-		valueKind := strings.TrimSpace(match[3])
-		refMode := strings.TrimSpace(match[4])
-		want, exists := expected[slotKind]
-		_, duplicate := seen[slotKind]
-		if !exists || duplicate || valueKind != want.valueKind || refMode != want.refMode {
-			return malformedGrammar(
-				unit,
-				"relation_signature_slot_table_mismatch",
-				"recognized C.2.1 relation declaration must preserve its exact SlotKind, ValueKind, and refMode rows",
-			)
-		}
-		reference, err := parseTableReferenceMode(refMode)
-		if err != nil {
-			return malformedGrammar(
-				unit,
-				"relation_signature_ref_mode_malformed",
-				"recognized C.2.1 relation declaration has an unsupported refMode",
-			)
-		}
-		seen[slotKind] = struct{}{}
-		slots = append(slots, SymbolicRelationSlotSpec{
-			slotKind:           slotKind,
-			participantMeaning: participantMeaning,
-			valueKind:          valueKind,
-			reference:          reference,
-		})
+	slots, errCode, errMsg := matchRelationSlotTable(matches, spec.slotEditions)
+	if errCode != "" {
+		return malformedGrammar(unit, errCode, errMsg)
 	}
 	declaration := SymbolicRelationSignatureDeclaration{
 		source:        unit,
@@ -687,6 +643,72 @@ func parseExpectedRelationSignature(
 		unitID:       unit.UnitID,
 		declarations: []StructuralDeclaration{declaration},
 	}
+}
+
+func matchRelationSlotTable(
+	matches [][]string,
+	slotEditions [][]currentRelationSlotSpec,
+) ([]SymbolicRelationSlotSpec, string, string) {
+	firstErrCode, firstErrMsg := "", ""
+	countMatched := false
+	for _, expectedSlots := range slotEditions {
+		if len(matches) != len(expectedSlots) {
+			continue
+		}
+		countMatched = true
+		slots, errCode, errMsg := matchRelationSlotEdition(matches, expectedSlots)
+		if errCode == "" {
+			return slots, "", ""
+		}
+		if firstErrCode == "" {
+			firstErrCode, firstErrMsg = errCode, errMsg
+		}
+	}
+	if !countMatched {
+		return nil,
+			"relation_signature_slot_table_malformed",
+			"recognized C.2.1 relation declaration has an incomplete or unknown SlotSpec table"
+	}
+	return nil, firstErrCode, firstErrMsg
+}
+
+func matchRelationSlotEdition(
+	matches [][]string,
+	expectedSlots []currentRelationSlotSpec,
+) ([]SymbolicRelationSlotSpec, string, string) {
+	expected := make(map[string]currentRelationSlotSpec, len(expectedSlots))
+	for _, slot := range expectedSlots {
+		expected[slot.slotKind] = slot
+	}
+	slots := make([]SymbolicRelationSlotSpec, 0, len(matches))
+	seen := make(map[string]struct{}, len(matches))
+	for _, match := range matches {
+		slotKind := strings.TrimSpace(match[1])
+		participantMeaning := strings.TrimSpace(match[2])
+		valueKind := strings.TrimSpace(match[3])
+		refMode := strings.TrimSpace(match[4])
+		want, exists := expected[slotKind]
+		_, duplicate := seen[slotKind]
+		if !exists || duplicate || valueKind != want.valueKind || refMode != want.refMode {
+			return nil,
+				"relation_signature_slot_table_mismatch",
+				"recognized C.2.1 relation declaration must preserve its exact SlotKind, ValueKind, and refMode rows"
+		}
+		reference, err := parseTableReferenceMode(refMode)
+		if err != nil {
+			return nil,
+				"relation_signature_ref_mode_malformed",
+				"recognized C.2.1 relation declaration has an unsupported refMode"
+		}
+		seen[slotKind] = struct{}{}
+		slots = append(slots, SymbolicRelationSlotSpec{
+			slotKind:           slotKind,
+			participantMeaning: participantMeaning,
+			valueKind:          valueKind,
+			reference:          reference,
+		})
+	}
+	return slots, "", ""
 }
 
 func parseTableReferenceMode(raw string) (ReferenceModeEvidence, error) {
@@ -708,13 +730,7 @@ func parseCurrentRelationSemantics(unit fpf.SourceUnit) GrammarOutcome {
 		if unit.SourceID != spec.semanticsSourceID {
 			continue
 		}
-		missingWitness := slices.ContainsFunc(
-			spec.semanticWitnesses,
-			func(witness string) bool {
-				return !strings.Contains(unit.Body, witness)
-			},
-		)
-		if missingWitness {
+		if !spec.acceptsSemantics(unit.Body) {
 			return malformedGrammar(
 				unit,
 				"relation_semantics_source_malformed",
@@ -751,198 +767,218 @@ func isExactStructuralSection(unit fpf.SourceUnit, owner, sourceID string) bool 
 	return unit.ParentPatternID == owner && unit.SourceID == sourceID
 }
 
-type c3ContractGrammarSpec struct {
-	owner       string
-	sourceID    string
+type c3ContractEdition struct {
 	kind        C3ContractKind
 	designator  string
 	coordinates []string
 	required    []string
 }
 
+type c3ContractGrammarSpec struct {
+	owner    string
+	sourceID string
+	editions []c3ContractEdition
+}
+
 func currentC3ContractGrammarSpecs() []c3ContractGrammarSpec {
 	return []c3ContractGrammarSpec{
 		{
-			owner:      "C.3.1",
-			sourceID:   "C.3.1:4",
-			kind:       C3SubkindRelationContract,
-			designator: "U.SubkindOf",
-			coordinates: []string{
-				"narrower_kind",
-				"broader_kind",
-				"effective_reference_scheme_edition",
-				"SubkindOfObtains",
-				"participant_and_reference_scheme_occurrence_identity",
-				"separate_c2_1_assertion_episteme",
-			},
-			required: []string{
-				"| `U.SubkindOf` |",
-				"`SubkindOfObtains(k1, k2; RS)`",
-				"`R_sub : U.SubkindOf`",
-				"subkind assertion episteme",
-				"Participant identities plus the exact effective reference-scheme edition determine its identity.",
-			},
+			owner:    "C.3.1",
+			sourceID: "C.3.1:4",
+			editions: []c3ContractEdition{{
+				kind:       C3SubkindRelationContract,
+				designator: "U.SubkindOf",
+				coordinates: []string{
+					"narrower_kind",
+					"broader_kind",
+					"effective_reference_scheme_edition",
+					"SubkindOfObtains",
+					"participant_and_reference_scheme_occurrence_identity",
+					"separate_c2_1_assertion_episteme",
+				},
+				required: []string{
+					"| `U.SubkindOf` |",
+					"`SubkindOfObtains(k1, k2; RS)`",
+					"`R_sub : U.SubkindOf`",
+					"subkind assertion episteme",
+					"Participant identities plus the exact effective reference-scheme edition determine its identity.",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.1",
-			sourceID:   "C.3.1:5",
-			kind:       C3SubkindOrderContract,
-			designator: "SubkindOfObtains",
-			coordinates: []string{
-				"reflexive",
-				"transitive",
-				"antisymmetric",
-				"same_candidate",
-				"same_context_slice",
-				"aligned_kind_signature_editions",
-				"unknown_is_non_settlement",
-			},
-			required: []string{
-				"Keep a partial order over obtaining facts.",
-				"Reflexivity, transitivity, and antisymmetry",
-				"same candidate and context slice",
-				"`unknown` remains non-settlement",
-			},
+			owner:    "C.3.1",
+			sourceID: "C.3.1:5",
+			editions: []c3ContractEdition{{
+				kind:       C3SubkindOrderContract,
+				designator: "SubkindOfObtains",
+				coordinates: []string{
+					"reflexive",
+					"transitive",
+					"antisymmetric",
+					"same_candidate",
+					"same_context_slice",
+					"aligned_kind_signature_editions",
+					"unknown_is_non_settlement",
+				},
+				required: []string{
+					"Keep a partial order over obtaining facts.",
+					"Reflexivity, transitivity, and antisymmetry",
+					"same candidate and context slice",
+					"`unknown` remains non-settlement",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.2",
-			sourceID:   "C.3.2:5",
-			kind:       C3KindSignatureContract,
-			designator: "KindSignature",
-			coordinates: []string{
-				"local_kind_entity_of_concern",
-				"candidate_value_kind",
-				"direct_feature_criterion",
-				"context_slice_conditions",
-				"effective_reference_scheme",
-				"assumptions_dependencies_versions_units_temporal_policy",
-				"formality",
-				"optional_extent_rule",
-			},
-			required: []string{
-				"the exact local kind that is its `EntityOfConcern`",
-				"the candidate `ValueKind`",
-				"direct governed candidate qualities, relations, constructive grounding, or other features",
-				"the exact `U.ContextSlice` conditions",
-				"the effective `U.ReferenceScheme`",
-				"named assumptions, dependencies, standards, versions, units, and temporal policy",
-				"its `U.Formality`",
-				"an optional `ExtentRule`",
-			},
+			owner:    "C.3.2",
+			sourceID: "C.3.2:5",
+			editions: []c3ContractEdition{{
+				kind:       C3KindSignatureContract,
+				designator: "KindSignature",
+				coordinates: []string{
+					"local_kind_entity_of_concern",
+					"candidate_value_kind",
+					"direct_feature_criterion",
+					"context_slice_conditions",
+					"effective_reference_scheme",
+					"assumptions_dependencies_versions_units_temporal_policy",
+					"formality",
+					"optional_extent_rule",
+				},
+				required: []string{
+					"the exact local kind that is its `EntityOfConcern`",
+					"the candidate `ValueKind`",
+					"direct governed candidate qualities, relations, constructive grounding, or other features",
+					"the exact `U.ContextSlice` conditions",
+					"the effective `U.ReferenceScheme`",
+					"named assumptions, dependencies, standards, versions, units, and temporal policy",
+					"its `U.Formality`",
+					"an optional `ExtentRule`",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.2",
-			sourceID:   "C.3.2:6",
-			kind:       C3KindClassificationJudgementContract,
-			designator: "J",
-			coordinates: []string{
-				"candidate",
-				"local_kind",
-				"kind_signature_edition",
-				"context_slice",
-				"true",
-				"false",
-				"unknown",
-				"direct_features_separate_from_evidence",
-				"guard_disposition_separate",
-			},
-			required: []string{
-				"`J(candidate, kind, signatureEdition, slice) ∈ {true, false, unknown}`",
-				"Pin all four inputs.",
-				"Evaluate direct governed features.",
-				"gives `unknown`, not `false`",
-				"Separate support from satisfaction.",
-				"Separate guard disposition.",
-			},
+			owner:    "C.3.2",
+			sourceID: "C.3.2:6",
+			editions: []c3ContractEdition{{
+				kind:       C3KindClassificationJudgementContract,
+				designator: "J",
+				coordinates: []string{
+					"candidate",
+					"local_kind",
+					"kind_signature_edition",
+					"context_slice",
+					"true",
+					"false",
+					"unknown",
+					"direct_features_separate_from_evidence",
+					"guard_disposition_separate",
+				},
+				required: []string{
+					"`J(candidate, kind, signatureEdition, slice) ∈ {true, false, unknown}`",
+					"Pin all four inputs.",
+					"Evaluate direct governed features.",
+					"gives `unknown`, not `false`",
+					"Separate support from satisfaction.",
+					"Separate guard disposition.",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.2",
-			sourceID:   "C.3.2:7",
-			kind:       C3KindExtensionContract,
-			designator: "KindExtension",
-			coordinates: []string{
-				"local_kind",
-				"kind_signature_edition",
-				"context_slice",
-				"declared_candidate_domain",
-				"true_candidates_only",
-				"named_receiving_use",
-			},
-			required: []string{
-				"Materialize `KindExtension(k, slice)` only when",
-				"Pin the `KindSignature` edition",
-				"without inventing `U.EntitySet`",
-				"whose pinned judgment is `true`",
-				"They do not create a collection holon, an A.14 membership occurrence, a direct classification relation, or the candidate features.",
-			},
+			owner:    "C.3.2",
+			sourceID: "C.3.2:7",
+			editions: []c3ContractEdition{{
+				kind:       C3KindExtensionContract,
+				designator: "KindExtension",
+				coordinates: []string{
+					"local_kind",
+					"kind_signature_edition",
+					"context_slice",
+					"declared_candidate_domain",
+					"true_candidates_only",
+					"named_receiving_use",
+				},
+				required: []string{
+					"Materialize `KindExtension(k, slice)` only when",
+					"Pin the `KindSignature` edition",
+					"without inventing `U.EntitySet`",
+					"whose pinned judgment is `true`",
+					"They do not create a collection holon, an A.14 membership occurrence, a direct classification relation, or the candidate features.",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.3",
-			sourceID:   "C.3.3:5",
-			kind:       C3KindBridgeContract,
-			designator: "KindBridge",
-			coordinates: []string{
-				"source_local_kind",
-				"target_local_kind",
-				"source_reference_scheme_edition",
-				"target_reference_scheme_edition",
-				"direction",
-				"definedness",
-				"separate_bridge_assertion",
-				"fresh_target_judgement",
-			},
-			required: []string{
-				"A `KindBridge` occurrence is an obtaining direct relation between one exact source local `U.Kind` and one exact target local `U.Kind`.",
-				"source and target scheme editions",
-				"Keep the direct relation separate from the C.2.1 bridge-assertion episteme",
-				"`J(candidate, targetKind, targetSignatureEdition, TargetSlice) ∈ {true, false, unknown}`",
-				"is never reused as target truth",
-			},
+			owner:    "C.3.3",
+			sourceID: "C.3.3:5",
+			editions: []c3ContractEdition{{
+				kind:       C3KindBridgeContract,
+				designator: "KindBridge",
+				coordinates: []string{
+					"source_local_kind",
+					"target_local_kind",
+					"source_reference_scheme_edition",
+					"target_reference_scheme_edition",
+					"direction",
+					"definedness",
+					"separate_bridge_assertion",
+					"fresh_target_judgement",
+				},
+				required: []string{
+					"A `KindBridge` occurrence is an obtaining direct relation between one exact source local `U.Kind` and one exact target local `U.Kind`.",
+					"source and target scheme editions",
+					"Keep the direct relation separate from the C.2.1 bridge-assertion episteme",
+					"`J(candidate, targetKind, targetSignatureEdition, TargetSlice) ∈ {true, false, unknown}`",
+					"is never reused as target truth",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.4",
-			sourceID:   "C.3.4:5",
-			kind:       C3RoleMaskContract,
-			designator: "RoleMask",
-			coordinates: []string{
-				"candidate",
-				"base_local_kind",
-				"kind_signature_edition",
-				"role_mask_edition",
-				"context_slice",
-				"direct_candidate_feature_constraints",
-				"scope_expectations_separate",
-				"true_false_unknown",
-			},
-			required: []string{
-				"A `RoleMask` is a named, versioned C.2.1 declaration episteme.",
-				"additional direct candidate-feature predicates",
-				"routed separately to USM Scope",
-				"`J_mask(candidate, kind, kindSignatureEdition, roleMaskEdition, slice) ∈ {true, false, unknown}`",
-				"that refusal is not a `false` classification",
-			},
+			owner:    "C.3.4",
+			sourceID: "C.3.4:5",
+			editions: []c3ContractEdition{{
+				kind:       C3RoleMaskContract,
+				designator: "RoleMask",
+				coordinates: []string{
+					"candidate",
+					"base_local_kind",
+					"kind_signature_edition",
+					"role_mask_edition",
+					"context_slice",
+					"direct_candidate_feature_constraints",
+					"scope_expectations_separate",
+					"true_false_unknown",
+				},
+				required: []string{
+					"A `RoleMask` is a named, versioned C.2.1 declaration episteme.",
+					"additional direct candidate-feature predicates",
+					"routed separately to USM Scope",
+					"`J_mask(candidate, kind, kindSignatureEdition, roleMaskEdition, slice) ∈ {true, false, unknown}`",
+					"that refusal is not a `false` classification",
+				},
+			}},
 		},
 		{
-			owner:      "C.3.A",
-			sourceID:   "C.3.A:3",
-			kind:       C3KindGuardSeparationContract,
-			designator: "GuardDisposition",
-			coordinates: []string{
-				"declaration_compatibility",
-				"candidate_classification",
-				"scope_coverage",
-				"evidence_freshness",
-				"bridge_applicability",
-				"action_disposition",
-				"true_false_unknown",
-			},
-			required: []string{
-				"Three classification values.",
-				"Separate guard disposition.",
-				"Both `false` and `unknown` normally cause fail-closed refusal",
-				"Scope separation.",
-				"Bridge separation.",
-			},
+			owner:    "C.3.A",
+			sourceID: "C.3.A:3",
+			editions: []c3ContractEdition{{
+				kind:       C3KindGuardSeparationContract,
+				designator: "GuardDisposition",
+				coordinates: []string{
+					"declaration_compatibility",
+					"candidate_classification",
+					"scope_coverage",
+					"evidence_freshness",
+					"bridge_applicability",
+					"action_disposition",
+					"true_false_unknown",
+				},
+				required: []string{
+					"Three classification values.",
+					"Separate guard disposition.",
+					"Both `false` and `unknown` normally cause fail-closed refusal",
+					"Scope separation.",
+					"Bridge separation.",
+				},
+			}},
 		},
 	}
 }
@@ -952,30 +988,49 @@ func parseCurrentC3Contract(unit fpf.SourceUnit) GrammarOutcome {
 		if !isExactStructuralSection(unit, spec.owner, spec.sourceID) {
 			continue
 		}
-		missing := missingSourceCues(unit.Body, spec.required)
-		if len(missing) > 0 {
-			return malformedGrammar(
-				unit,
-				"current_c3_contract_malformed",
-				fmt.Sprintf(
-					"recognized %s contract is missing current source cue %q",
-					spec.kind.String(),
-					missing[0],
-				),
-			)
-		}
-		declaration := C3ContractDeclaration{
-			source:      unit,
-			kind:        spec.kind,
-			designator:  spec.designator,
-			coordinates: append([]string(nil), spec.coordinates...),
-		}
-		return GrammarParsed{
-			unitID:       unit.UnitID,
-			declarations: []StructuralDeclaration{declaration},
-		}
+		return parseC3ContractEditions(unit, spec)
 	}
 	return GrammarNoMatch{unitID: unit.UnitID}
+}
+
+// parseC3ContractEditions accepts the first edition whose cues are all present. When none matches it reports
+// the edition closest to the source, so a damaged section names its own missing cue.
+func parseC3ContractEditions(unit fpf.SourceUnit, spec c3ContractGrammarSpec) GrammarOutcome {
+	if len(spec.editions) == 0 {
+		panic(fmt.Sprintf("typeenv: C.3 contract spec %s has no editions", spec.sourceID))
+	}
+	var closest c3ContractEdition
+	var closestMissing []string
+	for index, edition := range spec.editions {
+		if len(edition.required) == 0 {
+			panic(fmt.Sprintf("typeenv: C.3 contract spec %s edition %d has no required cues", spec.sourceID, index))
+		}
+		missing := missingSourceCues(unit.Body, edition.required)
+		if len(missing) == 0 {
+			declaration := C3ContractDeclaration{
+				source:      unit,
+				kind:        edition.kind,
+				designator:  edition.designator,
+				coordinates: append([]string(nil), edition.coordinates...),
+			}
+			return GrammarParsed{
+				unitID:       unit.UnitID,
+				declarations: []StructuralDeclaration{declaration},
+			}
+		}
+		if index == 0 || len(missing) < len(closestMissing) {
+			closest, closestMissing = edition, missing
+		}
+	}
+	return malformedGrammar(
+		unit,
+		"current_c3_contract_malformed",
+		fmt.Sprintf(
+			"recognized %s contract is missing current source cue %q",
+			closest.kind.String(),
+			closestMissing[0],
+		),
+	)
 }
 
 func missingSourceCues(body string, required []string) []string {

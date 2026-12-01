@@ -289,64 +289,80 @@ func linkC3SourceContract(
 	return linked, gap, nil
 }
 
+type c3ContractDescriptor struct {
+	name   string
+	family structuralFamily
+	symbol func() (typedmemory.SchemaSymbolRef, error)
+}
+
+func c3SymbolBuilder[ID any](
+	raw string,
+	parse func(string) (ID, error),
+	wrap func(ID) (typedmemory.SchemaSymbolRef, error),
+) func() (typedmemory.SchemaSymbolRef, error) {
+	return func() (typedmemory.SchemaSymbolRef, error) {
+		id, err := parse(raw)
+		if err != nil {
+			return typedmemory.SchemaSymbolRef{}, err
+		}
+		return wrap(id)
+	}
+}
+
+var c3ContractDescriptors = map[C3ContractKind]c3ContractDescriptor{
+	C3SubkindRelationContract: {
+		name:   "subkind_relation",
+		family: familySubkindRelationContract,
+		symbol: c3SymbolBuilder("U.SubkindOf", typedmemory.NewSignatureID, typedmemory.RelationSymbolRef),
+	},
+	C3SubkindOrderContract: {
+		name:   "subkind_order",
+		family: familySubkindOrderContract,
+		symbol: c3SymbolBuilder("FPF.C3.SubkindOfOrder", typedmemory.NewConstraintID, typedmemory.ConstraintSymbolRef),
+	},
+	C3KindSignatureContract: {
+		name:   "kind_signature",
+		family: familyKindSignatureContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindSignature", typedmemory.NewKindSignatureSymbolID, typedmemory.KindSignatureSymbolRef),
+	},
+	C3KindClassificationJudgementContract: {
+		name:   "kind_classification_judgement",
+		family: familyKindClassificationJudgementContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindClassificationJudgement", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+	C3KindExtensionContract: {
+		name:   "kind_extension",
+		family: familyKindExtensionContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindExtension", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+	C3KindBridgeContract: {
+		name:   "kind_bridge",
+		family: familyKindBridgeContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindBridge", typedmemory.NewContextBridgeID, typedmemory.ContextBridgeSymbolRef),
+	},
+	C3RoleMaskContract: {
+		name:   "role_mask",
+		family: familyRoleMaskContract,
+		symbol: c3SymbolBuilder("FPF.C3.RoleMaskDeclaration", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+	C3KindGuardSeparationContract: {
+		name:   "kind_guard_separation",
+		family: familyKindGuardSeparationContract,
+		symbol: c3SymbolBuilder("FPF.C3.GuardSeparation", typedmemory.NewConstraintID, typedmemory.ConstraintSymbolRef),
+	},
+}
+
 func c3SourceContractSymbol(
 	kind C3ContractKind,
 ) (typedmemory.SchemaSymbolRef, error) {
-	switch kind {
-	case C3SubkindRelationContract:
-		id, err := typedmemory.NewSignatureID("U.SubkindOf")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.RelationSymbolRef(id)
-	case C3SubkindOrderContract:
-		id, err := typedmemory.NewConstraintID("FPF.C3.SubkindOfOrder")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ConstraintSymbolRef(id)
-	case C3KindSignatureContract:
-		id, err := typedmemory.NewKindSignatureSymbolID("FPF.C3.KindSignature")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.KindSignatureSymbolRef(id)
-	case C3KindClassificationJudgementContract:
-		id, err := typedmemory.NewShapeID("FPF.C3.KindClassificationJudgement")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ValueShapeSymbolRef(id)
-	case C3KindExtensionContract:
-		id, err := typedmemory.NewShapeID("FPF.C3.KindExtension")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ValueShapeSymbolRef(id)
-	case C3KindBridgeContract:
-		id, err := typedmemory.NewContextBridgeID("FPF.C3.KindBridge")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ContextBridgeSymbolRef(id)
-	case C3RoleMaskContract:
-		id, err := typedmemory.NewShapeID("FPF.C3.RoleMaskDeclaration")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ValueShapeSymbolRef(id)
-	case C3KindGuardSeparationContract:
-		id, err := typedmemory.NewConstraintID("FPF.C3.GuardSeparation")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ConstraintSymbolRef(id)
-	default:
+	descriptor, exists := c3ContractDescriptors[kind]
+	if !exists {
 		return typedmemory.SchemaSymbolRef{}, fmt.Errorf(
 			"unknown current C.3 contract kind %d",
 			kind,
 		)
 	}
+	return descriptor.symbol()
 }
 
 func relationGroup(

@@ -335,26 +335,7 @@ func declarationFamily(declaration StructuralDeclaration) structuralFamily {
 }
 
 func c3ContractStructuralFamily(kind C3ContractKind) structuralFamily {
-	switch kind {
-	case C3SubkindRelationContract:
-		return familySubkindRelationContract
-	case C3SubkindOrderContract:
-		return familySubkindOrderContract
-	case C3KindSignatureContract:
-		return familyKindSignatureContract
-	case C3KindClassificationJudgementContract:
-		return familyKindClassificationJudgementContract
-	case C3KindExtensionContract:
-		return familyKindExtensionContract
-	case C3KindBridgeContract:
-		return familyKindBridgeContract
-	case C3RoleMaskContract:
-		return familyRoleMaskContract
-	case C3KindGuardSeparationContract:
-		return familyKindGuardSeparationContract
-	default:
-		return 0
-	}
+	return c3ContractDescriptors[kind].family
 }
 
 func sortedStructuralFamilies(expectations map[structuralFamily]int) []structuralFamily {
