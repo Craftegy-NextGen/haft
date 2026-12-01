@@ -225,7 +225,7 @@ func runOne(
 	logMutex *sync.Mutex,
 ) result {
 	logMutex.Lock()
-	fmt.Fprintf(log, "start %s: %s\n", command.Label, strings.Join(command.Argv[1:], " "))
+	_, _ = fmt.Fprintf(log, "start %s: %s\n", command.Label, strings.Join(command.Argv[1:], " "))
 	logMutex.Unlock()
 
 	var output bytes.Buffer
@@ -241,16 +241,16 @@ func runOne(
 
 	logMutex.Lock()
 	defer logMutex.Unlock()
-	fmt.Fprintf(log, "=== %s exit=%d in %s ===\n", command.Label, exitCode, outcome.duration.Round(time.Second))
+	_, _ = fmt.Fprintf(log, "=== %s exit=%d in %s ===\n", command.Label, exitCode, outcome.duration.Round(time.Second))
 	_, _ = log.Write(output.Bytes())
 	if err != nil {
-		fmt.Fprintf(log, "%s could not run: %v\n", command.Label, err)
+		_, _ = fmt.Fprintf(log, "%s could not run: %v\n", command.Label, err)
 	}
 	return outcome
 }
 
 func writeSummary(log io.Writer, results []result) {
-	fmt.Fprintln(log, "--- test shard summary ---")
+	_, _ = fmt.Fprintln(log, "--- test shard summary ---")
 	for _, outcome := range results {
 		status := "ok"
 		switch {
@@ -259,7 +259,7 @@ func writeSummary(log io.Writer, results []result) {
 		case outcome.failed():
 			status = "FAILED"
 		}
-		fmt.Fprintf(log, "%-8s %-22s %s\n", status, outcome.command.Label, outcome.duration.Round(time.Second))
+		_, _ = fmt.Fprintf(log, "%-8s %-22s %s\n", status, outcome.command.Label, outcome.duration.Round(time.Second))
 	}
 }
 
@@ -297,6 +297,6 @@ func writeMergedCoverage(path string, results []result) error {
 
 func printPlan(log io.Writer, commands []Command) {
 	for _, command := range commands {
-		fmt.Fprintf(log, "%s: %s\n", command.Label, strings.Join(command.Argv, " "))
+		_, _ = fmt.Fprintf(log, "%s: %s\n", command.Label, strings.Join(command.Argv, " "))
 	}
 }

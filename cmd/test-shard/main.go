@@ -56,15 +56,21 @@ func (executor localExecutor) Run(
 }
 
 func main() {
+	os.Exit(realMain())
+}
+
+// realMain exists so that the deferred signal cleanup runs before the process
+// exits with the code it returns.
+func realMain() int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
 	directory, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		return 2
 	}
-	os.Exit(run(ctx, os.Args[1:], localExecutor{directory: directory}, os.Stdout, os.Stderr))
+	return run(ctx, os.Args[1:], localExecutor{directory: directory}, os.Stdout, os.Stderr)
 }
 
 // run parses args, runs the contour, and returns the process exit code:
@@ -79,7 +85,7 @@ func run(
 	config, err := parseConfig(args, stderr)
 	if err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(stderr, err)
+			_, _ = fmt.Fprintln(stderr, err)
 		}
 		return 2
 	}
@@ -94,7 +100,7 @@ func runConfigured(
 	stderr io.Writer,
 ) int {
 	if err := testshard.Run(ctx, executor, config, stdout); err != nil {
-		fmt.Fprintln(stderr, err)
+		_, _ = fmt.Fprintln(stderr, err)
 		return 1
 	}
 	return 0
