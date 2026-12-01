@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 
 	"github.com/m0n0x41d/haft/internal/project"
@@ -109,7 +110,7 @@ func planPublicExactFile(
 	expectedDigest := publicContentDigest(existing)
 	kind := publicExactFileReplace
 	if expectedDigest == renderedDigest &&
-		info.Mode().Perm() == mode.Perm() {
+		publicExactFileModeCurrent(info.Mode(), mode) {
 		kind = publicExactFilePreserve
 	}
 	return publicExactFileEffect{
@@ -121,6 +122,24 @@ func planPublicExactFile(
 		expectedDigest: expectedDigest,
 		expectedMode:   info.Mode().Perm(),
 	}, nil
+}
+
+// publicExactFileModeCurrent reports whether an existing file's permission bits
+// already satisfy the desired mode on this OS.
+func publicExactFileModeCurrent(existing, desired fs.FileMode) bool {
+	return publicExactFileModeCurrentFor(runtime.GOOS, existing, desired)
+}
+
+// publicExactFileModeCurrentFor is publicExactFileModeCurrent with the OS
+// supplied, so both rules are testable everywhere. Unix compares the full
+// permission set. Windows has no POSIX permission bits: os.FileInfo reports 0666
+// for a writable file and 0444 for a read-only one, whatever mode the file was
+// created with, so only the writable bit carries information there.
+func publicExactFileModeCurrentFor(goos string, existing, desired fs.FileMode) bool {
+	if goos == "windows" {
+		return existing.Perm()&0o200 == desired.Perm()&0o200
+	}
+	return existing.Perm() == desired.Perm()
 }
 
 func verifyPublicExactFile(effect publicExactFileEffect) error {
