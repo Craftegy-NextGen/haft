@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -31,6 +32,13 @@ func TestT02RHistoricalGeneratedConfigForms(t *testing.T) {
 			digest := sha256.Sum256(raw)
 			if hex.EncodeToString(digest[:]) != tc.digest {
 				t.Fatal("public synthetic historical config bytes changed")
+			}
+			if runtime.GOOS == "windows" {
+				// The frozen historical config names its binary with a Unix
+				// path such as /Users/fixture/..., which is not absolute on
+				// Windows, and the parser correctly requires an absolute one.
+				// The bytes above are still checked.
+				t.Skip("historical generated configs carry Unix binary paths")
 			}
 			_, _, block, _, err := managedSlice(raw, configStart, configEnd)
 			if err != nil {

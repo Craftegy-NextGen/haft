@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/m0n0x41d/haft/internal/testpath"
 )
 
 func config(t *testing.T) Config {
@@ -54,7 +56,7 @@ func TestInitPreservesConfigAndIsIdempotent(t *testing.T) {
 	if err != nil || existingConfigModeChanged(stat) {
 		t.Fatal("changed existing private mode")
 	}
-	if !bytes.Contains(before[".codex/config.toml"], []byte(c.Binary)) || !bytes.Contains(before[".codex/config.toml"], []byte("--source-root")) {
+	if !bytes.Contains(before[".codex/config.toml"], []byte(testpath.TOMLEscape(c.Binary))) || !bytes.Contains(before[".codex/config.toml"], []byte("--source-root")) {
 		t.Fatal("non-exact command")
 	}
 	second, err := Init(c)

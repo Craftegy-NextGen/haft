@@ -184,8 +184,15 @@ func TestT02R2AvailableRootIdentityUsesSameFile(t *testing.T) {
 	if prior.Root != physicalOrRecordedPath(root) || prior.SourceRoot != physicalOrRecordedPath(filepath.Join(root, "FPF")) {
 		t.Fatalf("recorded root and source must start with the original spelling: %+v", prior)
 	}
+	// A filesystem that keeps the spelling it is given (macOS) records the new
+	// spelling, so the config is updated. One that resolves both spellings to a
+	// single canonical path (Windows) has nothing new to record and must report
+	// the config unchanged. Either way it updates exactly when the recorded
+	// spelling differs.
+	spellingDiffers := physicalOrRecordedPath(otherSpelling) != physicalOrRecordedPath(root)
 	result, err := Init(Config{Root: otherSpelling, Binary: binary, Codex: true})
-	if err != nil || !reflect.DeepEqual(result.Updated, []string{".codex/config.toml"}) {
+	updatedConfig := reflect.DeepEqual(result.Updated, []string{".codex/config.toml"})
+	if err != nil || updatedConfig != spellingDiffers || (!spellingDiffers && len(result.Updated) != 0) {
 		t.Fatalf("same inode with alternate case was refused: %+v, %v", result, err)
 	}
 	installed := installedConfig(t, otherSpelling)
