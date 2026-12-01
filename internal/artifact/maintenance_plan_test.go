@@ -7,6 +7,30 @@ import (
 	"time"
 )
 
+// A path that starts with a separator is rooted, and a rooted path leaves the
+// project on every OS. On Windows filepath.IsAbs is false for "/tmp/out" (no
+// drive letter), so the check must not rely on IsAbs alone.
+func TestPathTokenEscapesProjectRejectsRootedPathsOnEveryOS(t *testing.T) {
+	cases := []struct {
+		token string
+		want  bool
+	}{
+		{"/tmp/out", true},
+		{"/", true},
+		{`\tmp\out`, true},
+		{"-coverprofile=/tmp/out", true},
+		{"src/app.go", false},
+		{"./src/app.go", false},
+		{"internal/artifact", false},
+		{"../outside", true},
+	}
+	for _, tc := range cases {
+		if got := commandArgEscapesProject(tc.token); got != tc.want {
+			t.Errorf("commandArgEscapesProject(%q) = %v, want %v", tc.token, got, tc.want)
+		}
+	}
+}
+
 func TestClassifyCommand(t *testing.T) {
 	cases := []struct {
 		command string

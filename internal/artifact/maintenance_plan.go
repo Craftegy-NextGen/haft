@@ -220,12 +220,22 @@ func commandArgEscapesProject(arg string) bool {
 	return false
 }
 
+// isRootedPathToken reports a token that starts at a filesystem root or names a
+// volume. filepath.IsAbs is not enough: on Windows "/tmp/out" has no drive
+// letter, so IsAbs is false, yet it resolves to the root of the current drive,
+// outside the project.
+func isRootedPathToken(value string) bool {
+	return strings.HasPrefix(value, "/") ||
+		strings.HasPrefix(value, "\\") ||
+		filepath.VolumeName(value) != ""
+}
+
 func pathTokenEscapesProject(value string) bool {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return false
 	}
-	if filepath.IsAbs(value) {
+	if filepath.IsAbs(value) || isRootedPathToken(value) {
 		return true
 	}
 
