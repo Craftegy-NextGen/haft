@@ -136,3 +136,9 @@ func TestInitB1UpgradeKeepsExistingMCPConfig(t *testing.T) {
 		t.Fatal("re-init changed existing MCP config")
 	}
 }
+
+// knownB1Generated reports whether raw is a file the b1 generator wrote. Only
+// the upgrade test needs it.
+func knownB1Generated(name string, raw []byte) bool {
+	return generatedDigestMatches(b1GeneratedDigests, name, raw)
+}

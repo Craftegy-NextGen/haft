@@ -41,7 +41,7 @@ func (s Store) PutTransient(ctx context.Context, raw []byte) (string, error) {
 		return "", err
 	}
 	infos, err := entries.Readdir(-1)
-	entries.Close()
+	_ = entries.Close()
 	if err != nil {
 		return "", err
 	}

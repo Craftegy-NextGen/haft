@@ -29,7 +29,7 @@ func (index Index) Resolve(selector string) Resolution {
 		}
 	}
 	for _, file := range index.Files {
-		if file.Path != p && !(kind == "dir" && (p == "." || strings.HasPrefix(file.Path, p+"/"))) {
+		if file.Path != p && (kind != "dir" || (p != "." && !strings.HasPrefix(file.Path, p+"/"))) {
 			continue
 		}
 		if file.Status == "excluded" || file.Status == "unsupported" || file.Status == "unresolved" {

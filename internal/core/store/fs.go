@@ -263,7 +263,7 @@ func publishBytes(root *os.Root, p string, b []byte) error {
 	if err := exclusiveFile(root, temp, b); err != nil {
 		return err
 	}
-	defer root.Remove(temp)
+	defer func() { _ = root.Remove(temp) }()
 	if err := root.Link(temp, p); err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/m0n0x41d/haft/internal/authority"
 	"github.com/m0n0x41d/haft/internal/projectidentity"
@@ -395,7 +396,9 @@ func (policy ProjectTypeEnvHeadSelectionExecutionRolePolicy) VerifyCurrentForNew
 	if window.From().Before(policy.sourceValidity.From()) ||
 		window.Until().After(policy.sourceValidity.Until()) {
 		return fmt.Errorf(
-			"policy_source_not_current_for_new_write: assignment window must fit current SS.role.001 and TS.role.001 baselines",
+			"policy_source_not_current_for_new_write: assignment window must fit current SS.role.001 and TS.role.001 baselines, which are valid from %s until %s; once they have expired they need re-approval and a new policy edition",
+			policy.sourceValidity.From().UTC().Format(time.RFC3339),
+			policy.sourceValidity.Until().UTC().Format(time.RFC3339),
 		)
 	}
 	return nil

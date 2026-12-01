@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -43,7 +44,7 @@ func Parse(raw []byte) Document {
 		return d
 	}
 	if err := node.Decode(&d.Change); err != nil {
-		d.Diagnostics = append(ds, diag("invalid_fields", "", err.Error()))
+		d.Diagnostics = append(slices.Clone(ds), diag("invalid_fields", "", err.Error()))
 		return d
 	}
 	d.Diagnostics = append(d.Diagnostics, Validate(d.Change)...)
@@ -180,7 +181,7 @@ func Validate(c Change) []carrier.Diagnostic {
 	}
 	for _, ref := range c.Checks {
 		k, v, ok := strings.Cut(ref, ":")
-		if !ok || v == "" || !strings.Contains("|test|pbt|type|contract|lint|arch|gate|model|manual|", "|"+k+"|") {
+		if !ok || v == "" || !strings.Contains(supportedCheckKinds, "|"+k+"|") {
 			bad("invalid_check", "checks", "Check requires a supported selector kind")
 		}
 	}
@@ -246,3 +247,9 @@ func Validate(c Change) []carrier.Diagnostic {
 	}
 	return ds
 }
+
+// supportedCheckKinds lists the check selector kinds, delimited so that a kind
+// is matched as "|kind|". It is a variable only so the lookup keeps its
+// haystack-first argument order, which the argOrder check cannot tell apart from
+// a swapped pair when the haystack is a constant.
+var supportedCheckKinds = "|test|pbt|type|contract|lint|arch|gate|model|manual|"

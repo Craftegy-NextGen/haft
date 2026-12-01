@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -367,7 +368,7 @@ func interpretation(d carrier.Record, v store.View) (carrier.InterpretationBasis
 			return basis, fmt.Errorf("declared term basis is unavailable")
 		}
 		parsed := carrier.ParseTerms(terms)
-		ds := append(parsed.Diagnostics, carrier.ValidateTermRefs(d, parsed.Terms)...)
+		ds := slices.Concat(parsed.Diagnostics, carrier.ValidateTermRefs(d, parsed.Terms))
 		if carrier.HasErrors(ds) {
 			return basis, fmt.Errorf("invalid term basis: %v", ds)
 		}

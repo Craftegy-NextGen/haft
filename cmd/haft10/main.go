@@ -58,7 +58,7 @@ bounded project Go test; check/observe classifies supplied external run data.
 func main() { os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr)) }
 func run(ctx context.Context, args []string, in io.Reader, out, log io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprint(out, help)
+		_, _ = fmt.Fprint(out, help)
 		return 0
 	}
 	op := args[0]
@@ -94,7 +94,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, log io.Writer) i
 	codex := f.Bool("codex", false, "install project-local Codex assets")
 	if err := f.Parse(args); err != nil {
 		if err == flag.ErrHelp {
-			fmt.Fprint(out, help)
+			_, _ = fmt.Fprint(out, help)
 			return 0
 		}
 		return cliError(out, log, "invalid_arguments", err)
@@ -125,7 +125,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, log io.Writer) i
 		if op == "serve" {
 			server := transport.Server{Service: s, Version: Version, Profile: *profile}
 			if err := server.Serve(ctx, in, out); err != nil {
-				fmt.Fprintln(log, err)
+				_, _ = fmt.Fprintln(log, err)
 				return 1
 			}
 			return 0
@@ -264,13 +264,13 @@ func run(ctx context.Context, args []string, in io.Reader, out, log io.Writer) i
 }
 func emit(out io.Writer, value any, log io.Writer) int {
 	if err := json.NewEncoder(out).Encode(value); err != nil {
-		fmt.Fprintln(log, err)
+		_, _ = fmt.Fprintln(log, err)
 		return 1
 	}
 	return 0
 }
 func cliError(out, log io.Writer, code string, err error) int {
-	fmt.Fprintln(log, "haft10:", transport.BoundedDiagnostic(err.Error()))
+	_, _ = fmt.Fprintln(log, "haft10:", transport.BoundedDiagnostic(err.Error()))
 	result := delivery.Error("invalid", transport.BoundedDiagnostic(err.Error()))
 	result.Diagnostics[0].Code = code
 	emit(out, result, log)
@@ -279,7 +279,7 @@ func cliError(out, log io.Writer, code string, err error) int {
 
 func hostInitError(out, log io.Writer, state host.Result, err error) int {
 	message := transport.BoundedDiagnostic(err.Error())
-	fmt.Fprintln(log, "haft10:", message)
+	_, _ = fmt.Fprintln(log, "haft10:", message)
 	code := "host_init"
 	for _, candidate := range []string{"host_conflict", "host_init_busy", "host_source_selection_required", "host_source_unavailable"} {
 		if strings.HasPrefix(err.Error(), candidate+":") || err.Error() == candidate {

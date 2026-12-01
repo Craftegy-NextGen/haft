@@ -131,11 +131,11 @@ func scan(root *os.Root, l Limits) ([]File, error) {
 			}
 			opened, statErr := f.Stat()
 			if statErr != nil {
-				f.Close()
+				_ = f.Close()
 				return statErr
 			}
 			if !opened.Mode().IsRegular() || !os.SameFile(before, opened) {
-				f.Close()
+				_ = f.Close()
 				return fmt.Errorf("source_changed_during_capture: %s", p)
 			}
 			raw, readErr := io.ReadAll(io.LimitReader(f, l.MaxFileBytes+1))

@@ -3,6 +3,7 @@ package migrate
 import (
 	"encoding/json"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -248,7 +249,7 @@ func build(snapshot Snapshot, r Request) Plan {
 				if output.Path == "specs/terms.md" {
 					found = true
 					terms := carrier.ParseTerms(output.Bytes)
-					ds := append(terms.Diagnostics, carrier.ValidateTermRefs(c.record, terms.Terms)...)
+					ds := slices.Concat(terms.Diagnostics, carrier.ValidateTermRefs(c.record, terms.Terms))
 					for _, diagnostic := range ds {
 						if diagnostic.Severity == "error" {
 							c.item.Reasons = append(c.item.Reasons, diagnostic.Path+": "+diagnostic.Message)

@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
     branches: [main, dev]
+    # labeled lets the run-race label start the race qualification on a pull request.
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -148,10 +150,46 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: go build -trimpath -o "$RUNNER_TEMP/haft-${GOOS}-${GOARCH}" ./cmd/haft/
 
+  race-plan:
+    name: Race plan
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.run_p13 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      run_race: ${{ steps.trigger.outputs.run_race }}
+      reason: ${{ steps.trigger.outputs.reason }}
+      shard_count: ${{ steps.trigger.outputs.shard_count }}
+      shard_indexes: ${{ steps.trigger.outputs.shard_indexes }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25'
+          cache-dependency-path: go.sum
+
+      # The policy lives in internal/racequalification (DecideTrigger). A push to
+      # main always runs the qualification, because a release requires its
+      # aggregate for the exact SHA. An ordinary pull request skips it unless it
+      # carries the run-race label.
+      - name: Decide whether the race qualification runs
+        id: trigger
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          go run ./cmd/race-trigger \
+            --event "$EVENT_NAME" \
+            --ref "$GIT_REF" \
+            --labels "$PR_LABELS" >> "$GITHUB_OUTPUT"
+
   race-shard:
     name: Race shard ${{ matrix.shard_index }}
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.run_p13 }}
-    needs: [supported-target-build]
+    if: ${{ needs.race-plan.outputs.run_race == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.run_p13) }}
+    needs: [supported-target-build, race-plan]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -159,7 +197,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard_index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        shard_index: ${{ fromJSON(needs.race-plan.outputs.shard_indexes) }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -180,7 +218,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/haft-race"
           go run ./cmd/race-shard \
             --mode shard \
-            --shard-count 12 \
+            --shard-count "${{ needs.race-plan.outputs.shard_count }}" \
             --shard-index "${{ matrix.shard_index }}" \
             --package-timeout 90m \
             --output "$RUNNER_TEMP/haft-race/shard-${{ matrix.shard_index }}.json"
@@ -198,7 +236,7 @@ jobs:
   race-tests:
     name: Race tests
     if: ${{ always() && (github.event_name != 'workflow_dispatch' || !inputs.run_p13) }}
-    needs: [race-shard]
+    needs: [race-plan, race-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -215,7 +253,7 @@ jobs:
 
       - name: Download current-run race shard observations
         id: race_download
-        if: ${{ always() }}
+        if: ${{ always() && needs.race-plan.outputs.run_race == 'true' }}
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:
@@ -225,7 +263,7 @@ jobs:
 
       - name: Aggregate race shard observations
         id: race_aggregate
-        if: ${{ always() }}
+        if: ${{ always() && needs.race-plan.outputs.run_race == 'true' }}
         shell: bash
         continue-on-error: true
         run: |
@@ -239,14 +277,14 @@ jobs:
 
           go run ./cmd/race-shard \
             --mode aggregate \
-            --shard-count 12 \
+            --shard-count "${{ needs.race-plan.outputs.shard_count }}" \
             --package-timeout 90m \
             "${args[@]}" \
             --output "$RUNNER_TEMP/haft-race-aggregate/aggregate.json"
 
       - name: Preserve aggregate race observation
         id: race_upload
-        if: ${{ always() }}
+        if: ${{ always() && needs.race-plan.outputs.run_race == 'true' }}
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
@@ -259,6 +297,9 @@ jobs:
       - name: Require complete race qualification evidence
         if: ${{ always() }}
         env:
+          RACE_PLAN_RESULT: ${{ needs.race-plan.result }}
+          RACE_RUN: ${{ needs.race-plan.outputs.run_race }}
+          RACE_REASON: ${{ needs.race-plan.outputs.reason }}
           RACE_MATRIX_RESULT: ${{ needs.race-shard.result }}
           RACE_DOWNLOAD_OUTCOME: ${{ steps.race_download.outcome }}
           RACE_AGGREGATE_OUTCOME: ${{ steps.race_aggregate.outcome }}
@@ -271,6 +312,18 @@ jobs:
               failures=1
             fi
           }
+
+          require_success "race trigger plan" "$RACE_PLAN_RESULT"
+          if [ "$failures" -ne 0 ]; then
+            exit 1
+          fi
+
+          # The plan decided this event does not need the qualification. That is
+          # a success only when the plan itself succeeded, which is checked above.
+          if [ "$RACE_RUN" != "true" ]; then
+            echo "Race qualification not required: $RACE_REASON"
+            exit 0
+          fi
 
           require_success "race-shard matrix result" "$RACE_MATRIX_RESULT"
           require_success "race shard download outcome" "$RACE_DOWNLOAD_OUTCOME"

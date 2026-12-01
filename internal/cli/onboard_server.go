@@ -24,7 +24,6 @@ import (
 	"github.com/m0n0x41d/haft/internal/projectledger"
 	"github.com/m0n0x41d/haft/internal/projectprofile"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvreviewcarrier"
-	"github.com/m0n0x41d/haft/internal/typedmemorystore"
 	"github.com/m0n0x41d/haft/internal/typedmemorywire"
 )
 
@@ -67,9 +66,7 @@ func openSealedProjectOnboardSurface(
 	}
 	runtime := &projectOnboardingRuntime{
 		binding: binding,
-		now: func() time.Time {
-			return time.Now().UTC()
-		},
+		now:     authorityNow,
 	}
 	observation, err := runtime.Observe(ctx)
 	if err != nil {
@@ -1016,7 +1013,7 @@ func (runtime *projectOnboardingRuntime) PrepareMemory(
 		ctx,
 		ledger,
 		embedded.Artifact(),
-		typedmemorystore.SystemClock{},
+		authorityClock,
 	)
 	if err != nil {
 		return onboarding.NewPreparation(
