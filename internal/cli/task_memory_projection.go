@@ -1055,7 +1055,7 @@ func (runtime *taskMemoryProjectionRuntime) validateAndAdmitTaskMemoryCandidate(
 			runtime.database,
 		).
 			SetTypeEnvLoader(projectmemory.NewBaseTypeEnvLoader()).
-			SetClock(typedmemorystore.SystemClock{}).
+			SetClock(authorityClock).
 			SetReferenceEngine(
 				typedmemorystore.NewExactPersistedStrongReferenceEngine(),
 			).

@@ -8,7 +8,6 @@ import (
 
 	"github.com/m0n0x41d/haft/internal/projectledger"
 	transitionsqlite "github.com/m0n0x41d/haft/internal/projecttypeenvtransitionpreparation/sqlite"
-	"github.com/m0n0x41d/haft/internal/typedmemorystore"
 )
 
 // initializeDefaultProjectMemory completes the package-owned memory runtime
@@ -117,7 +116,7 @@ func reconcileBundledDefaultProjectMemory(
 			ctx,
 			ledger,
 			value.Candidate(),
-			typedmemorystore.SystemClock{},
+			authorityClock,
 		)
 		if selectionErr != nil {
 			return true, selectionErr
@@ -220,7 +219,7 @@ func prepareDefaultProjectMemory(
 		ctx,
 		ledger,
 		runtime.Artifact(),
-		typedmemorystore.SystemClock{},
+		authorityClock,
 	)
 	if err != nil {
 		return observedProjectTypeEnvGenesisReview{},

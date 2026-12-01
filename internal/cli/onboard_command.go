@@ -824,7 +824,7 @@ func runOnboardMemoryDeferWithEffect(
 			ReviewRef:    onboarding.MemoryReviewRef,
 			ReviewDigest: sealedReview.Digest().String(),
 			Choice:       onboarding.DeferStructuredMemoryChoice,
-			RecordedAt:   time.Now().UTC(),
+			RecordedAt:   authorityNow(),
 		},
 	)
 	if err != nil {
@@ -1020,9 +1020,7 @@ func newProjectOnboardingRuntime(
 ) *projectOnboardingRuntime {
 	return &projectOnboardingRuntime{
 		binding: binding,
-		now: func() time.Time {
-			return time.Now().UTC()
-		},
+		now:     authorityNow,
 	}
 }
 

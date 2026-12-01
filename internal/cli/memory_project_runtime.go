@@ -139,7 +139,7 @@ func newProjectMemoryRuntime(
 		database,
 	).
 		SetTypeEnvLoader(projectmemory.NewBaseTypeEnvLoader()).
-		SetClock(typedmemorystore.SystemClock{}).
+		SetClock(authorityClock).
 		SetReferenceEngine(typedmemorystore.NewExactPersistedStrongReferenceEngine()).
 		SetObservableInputs(unavailableProjectMemoryObservableInputProvider{}).
 		SetSelectedProjectRuntime(basis.selectedRuntime).

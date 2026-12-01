@@ -195,7 +195,7 @@ func cursor(q Request, offset int) string {
 	q.Cursor = ""
 	raw, _ := json.Marshal(q)
 	b := make([]byte, 8)
-	binary.BigEndian.PutUint64(b, uint64(offset))
+	binary.BigEndian.PutUint64(b, uint64(offset)) // #nosec G115 -- offset is a member or byte offset, never negative
 	sum := sha256.Sum256(append(raw, b...))
 	b = append(b, sum[:]...)
 	return "d1." + base64.RawURLEncoding.EncodeToString(b)

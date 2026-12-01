@@ -5,13 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"gopkg.in/yaml.v3"
 	"sort"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/m0n0x41d/haft/internal/core/carrier"
 	"github.com/m0n0x41d/haft/internal/core/delivery"
+	"gopkg.in/yaml.v3"
 )
 
 func object(v any) map[string]any   { m, _ := v.(map[string]any); return m }
@@ -322,7 +322,7 @@ func runnerOutputPart(name string, raw []byte) delivery.Part {
 }
 
 // YAML extensions can contain values JSON cannot represent (for example .nan).
-// Keep the exact carrier and a labelled YAML authoring projection available;
+// Keep the exact carrier and a labeled YAML authoring projection available;
 // never panic, silently drop those fields or call a lossy JSON object complete.
 func yamlDelivery(q Request, r Result, cause error) delivery.Document {
 	d := delivery.Document{Operation: r.Operation, Kind: r.Kind, IsError: r.Failed(), Basis: r.Basis, Coverage: r.Coverage, Diagnostics: r.Diagnostics, Limits: r.Limits, Lifetime: "transient_cache", PageLimit: q.Limit}

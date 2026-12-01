@@ -611,7 +611,7 @@ func executeMemoryTypeEnvTransitionSelection(
 		ledger.Database(),
 		binding.ProjectRoot,
 		target.InstalledRuntime(),
-		typedmemorystore.SystemClock{},
+		authorityClock,
 	)
 	if err != nil {
 		return projectTypeEnvGenesisSelectionResponse{}, err

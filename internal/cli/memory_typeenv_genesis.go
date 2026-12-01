@@ -292,7 +292,7 @@ func runMemoryTypeEnvPrepare(
 	if err != nil {
 		return err
 	}
-	clock := typedmemorystore.SystemClock{}
+	clock := authorityClock
 	handled, transitionErr := tryRunMemoryTypeEnvTransitionPrepare(
 		cmd,
 		ledger,
@@ -491,7 +491,7 @@ func executeObservedGenesisSelection(
 		ledger.Database(),
 		binding.ProjectRoot,
 		target.InstalledRuntime(),
-		typedmemorystore.SystemClock{},
+		authorityClock,
 	)
 	if err != nil {
 		return projectTypeEnvGenesisSelectionResponse{}, err
