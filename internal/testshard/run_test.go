@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -211,5 +212,58 @@ func TestRunStopsDispatchingWhenTheContextIsCancelled(t *testing.T) {
 	err := Run(ctx, fake, baseConfig(t), io.Discard)
 	if err == nil || len(fake.runs) != 0 {
 		t.Fatalf("err = %v, runs = %d, want an error and no commands", err, len(fake.runs))
+	}
+}
+
+func TestRunCreatesTheScratchDirectoryItWritesProfilesTo(t *testing.T) {
+	t.Parallel()
+
+	config := baseConfig(t)
+	config.ScratchDir = filepath.Join(t.TempDir(), "does", "not", "exist")
+	config.CoverProfile = filepath.Join(t.TempDir(), "coverage.out")
+	if err := Run(context.Background(), &fakeExecutor{}, config, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDryRunPrintsEveryCommandAndRunsNone(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeExecutor{}
+	config := baseConfig(t)
+	config.DryRun = true
+	var log strings.Builder
+	if err := Run(context.Background(), fake, config, &log); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.runs) != 0 {
+		t.Fatalf("a dry run executed %d commands", len(fake.runs))
+	}
+	for _, want := range []string{"shard-0-whole", "go test", "example.test/split"} {
+		if !strings.Contains(log.String(), want) {
+			t.Fatalf("dry run output lacks %q:\n%s", want, log.String())
+		}
+	}
+}
+
+func TestRunStartsTheLongestSerialChainsFirst(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakeExecutor{}
+	config := baseConfig(t)
+	config.Parallelism = 1
+	if err := Run(context.Background(), fake, config, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	seenSplit := false
+	for _, argv := range fake.runs {
+		isSplit := slices.Contains(argv, "-run")
+		if seenSplit && !isSplit {
+			t.Fatalf("a whole-package command started after a split command: %v", fake.runs)
+		}
+		seenSplit = seenSplit || isSplit
+	}
+	if !seenSplit {
+		t.Fatal("no split command ran")
 	}
 }

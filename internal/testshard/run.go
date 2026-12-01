@@ -52,6 +52,9 @@ type Config struct {
 	// ScratchDir holds the per-command coverage profiles. Required with
 	// CoverProfile.
 	ScratchDir string
+
+	// DryRun prints the commands that would run and runs none.
+	DryRun bool
 }
 
 func (config Config) validate() error {
@@ -103,6 +106,15 @@ func Run(
 	if err != nil {
 		return err
 	}
+	if config.DryRun {
+		printPlan(log, commands)
+		return nil
+	}
+	if config.CoverProfile != "" {
+		if err := os.MkdirAll(config.ScratchDir, 0o755); err != nil {
+			return fmt.Errorf("create scratch directory: %w", err)
+		}
+	}
 
 	results := runAll(ctx, executor, commands, config.Parallelism, log)
 	writeSummary(log, results)
@@ -153,10 +165,13 @@ func plannedCommands(
 		}
 		commands = append(commands, more...)
 	}
-	// Serial split commands first: they are the long ones, so starting them
-	// early keeps the tail short.
+	// Longest chains first. A command runs its packages one after another when
+	// PackageParallelism is 1, so a shard's whole-package command (dozens of
+	// packages) is a longer chain than one split package's tests. Starting the
+	// long chains first keeps the tail short; the split commands then fill the
+	// workers that free up.
 	slices.SortStableFunc(commands, func(left, right Command) int {
-		return boolRank(right.Split) - boolRank(left.Split)
+		return boolRank(left.Split) - boolRank(right.Split)
 	})
 	return commands, nil
 }
@@ -278,4 +293,10 @@ func writeMergedCoverage(path string, results []result) error {
 		return fmt.Errorf("merge coverage: %w", err)
 	}
 	return os.WriteFile(path, []byte(merged), 0o644)
+}
+
+func printPlan(log io.Writer, commands []Command) {
+	for _, command := range commands {
+		fmt.Fprintf(log, "%s: %s\n", command.Label, strings.Join(command.Argv, " "))
+	}
 }
