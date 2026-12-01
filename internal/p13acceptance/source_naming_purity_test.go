@@ -227,7 +227,8 @@ func containsRestrictedSourceLabel(tokens [][]rune, label restrictedSourceLabel)
 
 func sourceNamingExcludedDirectory(relative string, name string) bool {
 	// relative is in OS form (it comes from filepath.Rel), like the .haft check below.
-	if relative == filepath.FromSlash("data/FPF") {
+	// Both are checkouts of the third-party FPF repository (.gitmodules).
+	if relative == filepath.FromSlash("data/FPF") || relative == "FPF" {
 		return true
 	}
 	if strings.HasPrefix(relative, ".haft"+string(filepath.Separator)) {
@@ -295,4 +296,20 @@ func sourceNamingTextCarrier(path string) bool {
 	}
 	_, found := extensions[strings.ToLower(filepath.Ext(path))]
 	return found
+}
+
+// Both FPF directories are checkouts of the same third-party repository
+// (.gitmodules: ailev/FPF), whose own text is not a product carrier and is
+// pinned elsewhere. Only the exact repository-root paths are excluded.
+func TestVendoredFPFCheckoutsAreNotScannedAsProductCarriers(t *testing.T) {
+	for _, relative := range []string{"data/FPF", "FPF"} {
+		if !sourceNamingExcludedDirectory(filepath.FromSlash(relative), "FPF") {
+			t.Fatalf("%s is a third-party FPF checkout and must be excluded", relative)
+		}
+	}
+	for _, relative := range []string{"internal/FPF", "docs/FPF", "FPFX", "data/FPF2"} {
+		if sourceNamingExcludedDirectory(filepath.FromSlash(relative), filepath.Base(relative)) {
+			t.Fatalf("%s must still be scanned", relative)
+		}
+	}
 }

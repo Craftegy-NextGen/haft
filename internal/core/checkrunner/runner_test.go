@@ -69,6 +69,20 @@ func TestRunnerHelperProcess(t *testing.T) {
 	os.Exit(0)
 }
 
+// helperEnvironment is the pinned environment of the helper process. When the
+// test binary is built with -cover, the helper is the same instrumented binary
+// and prints "warning: GOCOVERDIR not set, no coverage data emitted" to stderr
+// unless it has the directory; the runner only passes GO* overrides, so it is
+// handed through here, which also lets `go test -cover` count what the helper
+// ran.
+func helperEnvironment() map[string]string {
+	environment := map[string]string{"GOOS": "linux"}
+	if directory := os.Getenv("GOCOVERDIR"); directory != "" {
+		environment["GOCOVERDIR"] = directory
+	}
+	return environment
+}
+
 func testRequest(t *testing.T, mode string) Request {
 	t.Helper()
 	binary, err := filepath.Abs(os.Args[0])
@@ -78,7 +92,7 @@ func testRequest(t *testing.T, mode string) Request {
 	return Request{
 		Root:           t.TempDir(),
 		Command:        []string{binary, "-test.run=^TestRunnerHelperProcess$", "--", mode},
-		Environment:    map[string]string{"GOOS": "linux"},
+		Environment:    helperEnvironment(),
 		Timeout:        3 * time.Second,
 		MaxOutputBytes: 1024,
 	}
