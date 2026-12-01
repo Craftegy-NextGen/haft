@@ -311,11 +311,22 @@ func TestCurrentCoherentHostProjectionsOwnOnlyExactSharedFragments(
 			for _, fragment := range fragments {
 				content = append(content, fragment.Content()...)
 			}
+			// JSON and TOML spell a path with escaped backslashes; a YAML plain scalar
+			// keeps it raw. On Unix every spelling is the same string.
+			spell := func(value string) string {
+				switch strings.ToLower(filepath.Ext(test.carrierPath)) {
+				case ".yaml", ".yml":
+					return value
+				}
+				return testpath.TOMLEscape(value)
+			}
 			projectPortable := test.scope == initplanning.ScopeProject &&
 				test.host != initplanning.HostPi
 			if projectPortable {
 				if bytes.Contains(content, []byte(executablePath)) ||
-					bytes.Contains(content, []byte(root)) {
+					bytes.Contains(content, []byte(spell(executablePath))) ||
+					bytes.Contains(content, []byte(root)) ||
+					bytes.Contains(content, []byte(spell(root))) {
 					t.Fatalf(
 						"project fragment embeds machine-local paths: %s",
 						content,
@@ -330,8 +341,8 @@ func TestCurrentCoherentHostProjectionsOwnOnlyExactSharedFragments(
 				}
 			}
 			if test.scope == initplanning.ScopeUser {
-				if !bytes.Contains(content, []byte(executablePath)) ||
-					!bytes.Contains(content, []byte(root)) ||
+				if !bytes.Contains(content, []byte(spell(executablePath))) ||
+					!bytes.Contains(content, []byte(spell(root))) ||
 					!bytes.Contains(content, []byte("qnt_e3149c17")) {
 					t.Fatalf(
 						"user fragment lacks exact executable/project binding: %s",
@@ -380,7 +391,7 @@ func TestCurrentCoherentHostProjectionsOwnOnlyExactSharedFragments(
 				strings.Contains(canonical, `"carrier_mode"`) {
 				t.Fatalf("manifest claims whole shared carrier: %s", canonical)
 			}
-			if !strings.Contains(canonical, executablePath) {
+			if !strings.Contains(canonical, testpath.TOMLEscape(executablePath)) {
 				t.Fatalf(
 					"manifest lost exact publication executable identity: %s",
 					canonical,

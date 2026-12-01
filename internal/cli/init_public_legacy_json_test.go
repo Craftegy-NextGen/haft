@@ -77,7 +77,7 @@ func TestTypedPublicInitMigratesExactHistoricalJSONMCPAliases(
 			}
 			legacy := publicLegacyJSONMCPValue(
 				testCase.shape,
-				"/usr/local/bin/quint-code",
+				testpath.Abs("/usr/local/bin/quint-code"),
 				projectRoot,
 			)
 			fixture := map[string]any{
@@ -354,7 +354,7 @@ func TestPublicLegacyJSONMCPValidatorAcceptsOnlyBoundEmittedShapes(
 	projectRoot := t.TempDir()
 	commandArgs := func() map[string]any {
 		return map[string]any{
-			"command": "/usr/local/bin/quint-code",
+			"command": testpath.Abs("/usr/local/bin/quint-code"),
 			"args":    []string{"serve"},
 		}
 	}
