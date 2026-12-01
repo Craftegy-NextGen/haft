@@ -95,7 +95,7 @@ func auditProjectPathCarriers(carriers []projectPathCarrier, oldRoot string) ([]
 			Label:       carrier.Label,
 			Path:        carrier.Path,
 			Strategy:    carrier.Strategy,
-			Occurrences: countProjectPathOccurrences(content, carrier.Strategy, oldRoot),
+			Occurrences: countProjectPathOccurrences(carrier.Path, content, carrier.Strategy, oldRoot),
 			Repairable:  carrier.Strategy != projectPathRepairManualRequired,
 		}
 		results = append(results, result)
@@ -129,14 +129,14 @@ func repairProjectPathCarriers(results []projectPathCarrierResult, oldRoot strin
 	return repaired, nil
 }
 
-func countProjectPathOccurrences(content string, strategy projectPathRepairStrategy, oldRoot string) int {
+func countProjectPathOccurrences(carrierPath string, content string, strategy projectPathRepairStrategy, oldRoot string) int {
 	switch strategy {
 	case projectPathRepairCodexProject:
 		return strings.Count(content, codexProjectTableHeader(oldRoot))
 	case projectPathRepairJSONString:
 		return strings.Count(content, jsonStringLiteral(oldRoot))
 	default:
-		return strings.Count(content, oldRoot)
+		return strings.Count(content, projectPathCarrierText(carrierPath, oldRoot))
 	}
 }
 
@@ -207,12 +207,29 @@ func repairLiteralProjectRoot(path string, oldRoot string, newRoot string) (bool
 	}
 
 	text := string(content)
-	next := strings.ReplaceAll(text, oldRoot, newRoot)
+	next := strings.ReplaceAll(
+		text,
+		projectPathCarrierText(path, oldRoot),
+		projectPathCarrierText(path, newRoot),
+	)
 	if next == text {
 		return false, "old project root not found", nil
 	}
 
 	return true, "rewrote exact text occurrence(s)", os.WriteFile(path, []byte(next), 0o644)
+}
+
+// projectPathCarrierText is a path as the carrier file at carrierPath spells it
+// inside a quoted string. JSON and TOML both escape a backslash and a double
+// quote, so a Windows path such as C:\users\x appears there as C:\\users\\x and
+// a plain match on the raw path finds nothing. A Unix path contains neither
+// character and is returned unchanged, as is any other file type.
+func projectPathCarrierText(carrierPath string, value string) string {
+	switch strings.ToLower(filepath.Ext(carrierPath)) {
+	case ".json", ".toml":
+		return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value)
+	}
+	return value
 }
 
 func codexProjectTableHeader(projectRoot string) string {
