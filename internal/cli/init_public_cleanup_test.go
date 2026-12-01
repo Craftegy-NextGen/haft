@@ -760,7 +760,9 @@ func TestTypedPublicLegacyCommandCleanupRejectsModeDriftBeforeRemoval(
 			hosts: initHostOptions{codex: true},
 		},
 	)
-	if err := os.Chmod(commandPath, 0o600); err != nil {
+	// Read-only is a mode change on every OS. 0600 is not on Windows, where a
+	// writable file always reports 0666.
+	if err := os.Chmod(commandPath, 0o444); err != nil {
 		t.Fatalf("change legacy command mode: %v", err)
 	}
 	receipt, err := applyPublicDeprecatedSkillCleanupPlan(
@@ -780,7 +782,7 @@ func TestTypedPublicLegacyCommandCleanupRejectsModeDriftBeforeRemoval(
 	if err != nil {
 		t.Fatalf("mode-drifted command was removed: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if !testpath.PermMatches(info.Mode().Perm(), 0o444) {
 		t.Fatalf("mode-drifted command mode = %o", info.Mode().Perm())
 	}
 }

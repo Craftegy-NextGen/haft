@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -170,7 +171,13 @@ func TestDoctorProcessCWDAndExecutablePrefersHaftText(t *testing.T) {
 	if cwd != "/repo/haft" {
 		t.Fatalf("cwd = %q", cwd)
 	}
-	if executable != "/Users/me/.local/bin/haft" {
+	// A rooted path without a drive letter resolves against the current volume on
+	// Windows; it is the same string on Linux and macOS.
+	wantExecutable, err := filepath.Abs("/Users/me/.local/bin/haft")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if executable != wantExecutable {
 		t.Fatalf("executable = %q", executable)
 	}
 }

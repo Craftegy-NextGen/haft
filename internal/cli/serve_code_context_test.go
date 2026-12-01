@@ -647,7 +647,8 @@ func TestCoverageReadsCurrentFileGapIndexWithoutMutatingIt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/coverage\n\ngo 1.25\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	unlinkedFile := filepath.Join(filepath.Dir(fixture.file), "unlinked.go")
+	// The index stores and reports repository-relative paths with forward slashes.
+	unlinkedFile := filepath.ToSlash(filepath.Join(filepath.Dir(fixture.file), "unlinked.go"))
 	unlinkedAbs := filepath.Join(root, unlinkedFile)
 	if err := os.WriteFile(unlinkedAbs, []byte("package internal\n\nfunc Unlinked() {}\n"), 0o644); err != nil {
 		t.Fatal(err)

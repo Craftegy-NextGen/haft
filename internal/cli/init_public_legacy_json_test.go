@@ -77,7 +77,7 @@ func TestTypedPublicInitMigratesExactHistoricalJSONMCPAliases(
 			}
 			legacy := publicLegacyJSONMCPValue(
 				testCase.shape,
-				"/usr/local/bin/quint-code",
+				testpath.Abs("/usr/local/bin/quint-code"),
 				projectRoot,
 			)
 			fixture := map[string]any{
@@ -136,7 +136,7 @@ func TestTypedPublicInitMigratesExactHistoricalJSONMCPAliases(
 			if err != nil {
 				t.Fatalf("stat migrated host config: %v", err)
 			}
-			if info.Mode().Perm() != 0o600 {
+			if !testpath.PermMatches(info.Mode().Perm(), 0o600) {
 				t.Fatalf(
 					"migrated host mode = %o, want 600",
 					info.Mode().Perm(),
@@ -341,7 +341,7 @@ func TestTypedPublicAirMigratesSharedHistoricalCodexAlias(
 	if err != nil {
 		t.Fatalf("stat migrated Air config: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if !testpath.PermMatches(info.Mode().Perm(), 0o600) {
 		t.Fatalf("migrated Air mode = %o, want 600", info.Mode().Perm())
 	}
 }
@@ -354,7 +354,7 @@ func TestPublicLegacyJSONMCPValidatorAcceptsOnlyBoundEmittedShapes(
 	projectRoot := t.TempDir()
 	commandArgs := func() map[string]any {
 		return map[string]any{
-			"command": "/usr/local/bin/quint-code",
+			"command": testpath.Abs("/usr/local/bin/quint-code"),
 			"args":    []string{"serve"},
 		}
 	}

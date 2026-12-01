@@ -82,7 +82,7 @@ func TestArtifactCreateCLI_CreatesProblemPortfolioAndDecision(t *testing.T) {
 	if decision.Kind != string(artifact.KindDecisionRecord) {
 		t.Fatalf("decision kind = %q, want DecisionRecord", decision.Kind)
 	}
-	if !strings.Contains(decision.File, ".haft/decisions/") {
+	if !strings.Contains(filepath.ToSlash(decision.File), ".haft/decisions/") {
 		t.Fatalf("decision file should be a decision projection path, got %q", decision.File)
 	}
 	decisionRecord := loadArtifactRecordForTest(t, root, decision.ID)
@@ -269,7 +269,7 @@ func TestArtifactCreateCLI_CreatesNote(t *testing.T) {
 	if note.Kind != string(artifact.KindNote) {
 		t.Fatalf("note kind = %q, want Note", note.Kind)
 	}
-	if !strings.Contains(note.File, ".haft/notes/") {
+	if !strings.Contains(filepath.ToSlash(note.File), ".haft/notes/") {
 		t.Fatalf("note file should be a note projection path, got %q", note.File)
 	}
 }
@@ -394,6 +394,10 @@ func newArtifactCLITestProject(t *testing.T) string {
 	if err := os.Chdir(root); err != nil {
 		t.Fatal(err)
 	}
+	// Cleanups run in reverse order. This one is registered after t.TempDir, so it
+	// runs before the temp directory is removed: Windows cannot delete the
+	// directory a process is still in, while Linux can.
+	t.Cleanup(func() { _ = os.Chdir(cwd) })
 
 	initClaude = true
 	initCursor = false

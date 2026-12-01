@@ -40,3 +40,11 @@ func windowsModeMatches(observed fs.FileMode, planned fs.FileMode) bool {
 func observedModeDiffersFromManifest(observation PathObservation, manifest ManifestPath) bool {
 	return !windowsModeMatches(observation.mode, fs.FileMode(manifest.Mode))
 }
+
+// ObservedModeMatches reports whether an observed file mode already satisfies a
+// planned or recorded mode on Windows: the mode itself or its Windows image.
+// It is the exported form of windowsModeMatches, for callers outside this
+// package that must apply the same rule (haft init's file planners).
+func ObservedModeMatches(observed fs.FileMode, planned fs.FileMode) bool {
+	return windowsModeMatches(observed, planned)
+}

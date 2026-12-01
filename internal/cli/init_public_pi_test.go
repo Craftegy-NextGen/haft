@@ -54,7 +54,7 @@ func TestTypedPublicPiMigratesLegacySourceAndPreservesForeignState(
 	if err != nil {
 		t.Fatalf("stat migrated Pi settings: %v", err)
 	}
-	if info.Mode().Perm() != 0o640 {
+	if !testpath.PermMatches(info.Mode().Perm(), 0o640) {
 		t.Fatalf("Pi settings mode = %o, want 640", info.Mode().Perm())
 	}
 	packageRoot := filepath.Join(

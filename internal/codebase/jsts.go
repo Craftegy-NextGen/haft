@@ -37,6 +37,7 @@ func (j *JSTSLang) DetectModules(projectRoot string) ([]Module, error) {
 			for _, m := range matches {
 				dir := filepath.Dir(m)
 				relDir, _ := filepath.Rel(projectRoot, dir)
+				relDir = filepath.ToSlash(relDir)
 				modules = append(modules, Module{
 					ID:        moduleID(relDir),
 					Path:      relDir,
@@ -76,6 +77,7 @@ func (j *JSTSLang) DetectModules(projectRoot string) ([]Module, error) {
 				for _, indexFile := range []string{"index.ts", "index.js", "index.tsx", "index.jsx"} {
 					if _, err := os.Stat(filepath.Join(path, indexFile)); err == nil {
 						relDir, _ := filepath.Rel(projectRoot, path)
+						relDir = filepath.ToSlash(relDir)
 						modules = append(modules, Module{
 							ID:        moduleID(relDir),
 							Path:      relDir,

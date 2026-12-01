@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/m0n0x41d/haft/internal/testpath"
 )
 
 func TestAuditProjectPathCarriersCountsExactSupportedReferences(t *testing.T) {
@@ -20,8 +22,8 @@ func TestAuditProjectPathCarriersCountsExactSupportedReferences(t *testing.T) {
 		`trust_level = "trusted"`,
 		"",
 	}, "\n"))
-	writePathCarrierFixture(t, filepath.Join(home, ".claude.json"), `{"projects":{"`+oldRoot+`":{},"`+oldRoot+`/.claude/worktrees/tmp":{}}}`)
-	writePathCarrierFixture(t, filepath.Join(projectRoot, ".mcp.json"), `{"env":{"HAFT_PROJECT_ROOT":"`+oldRoot+`"}}`)
+	writePathCarrierFixture(t, filepath.Join(home, ".claude.json"), `{"projects":{"`+jsonPathBody(oldRoot)+`":{},"`+jsonPathBody(oldRoot)+`/.claude/worktrees/tmp":{}}}`)
+	writePathCarrierFixture(t, filepath.Join(projectRoot, ".mcp.json"), `{"env":{"HAFT_PROJECT_ROOT":"`+jsonPathBody(oldRoot)+`"}}`)
 
 	carriers := projectPathCarrierCandidates(home, projectRoot)
 	results, err := auditProjectPathCarriers(carriers, oldRoot)
@@ -122,7 +124,7 @@ func TestRepairJSONStringProjectRootOnlyRewritesExactStringLiteral(t *testing.T)
 	oldRoot := filepath.Join(root, "old", "haft")
 	newRoot := filepath.Join(root, "new", "haft")
 	worktree := oldRoot + "/.claude/worktrees/tmp"
-	content := `{"repos":{"m0n0x41d/haft":["` + oldRoot + `","` + worktree + `"]},"projects":{"` + oldRoot + `":{"allowedTools":[]}}}`
+	content := `{"repos":{"m0n0x41d/haft":["` + jsonPathBody(oldRoot) + `","` + jsonPathBody(worktree) + `"]},"projects":{"` + jsonPathBody(oldRoot) + `":{"allowedTools":[]}}}`
 	writePathCarrierFixture(t, statePath, content)
 
 	changed, _, err := repairJSONStringProjectRoot(statePath, oldRoot, newRoot)
@@ -134,13 +136,13 @@ func TestRepairJSONStringProjectRootOnlyRewritesExactStringLiteral(t *testing.T)
 	}
 
 	data := readPathCarrierFixture(t, statePath)
-	if strings.Contains(data, `"`+oldRoot+`"`) {
+	if strings.Contains(data, `"`+jsonPathBody(oldRoot)+`"`) {
 		t.Fatalf("exact old root remains:\n%s", data)
 	}
-	if !strings.Contains(data, `"`+newRoot+`"`) {
+	if !strings.Contains(data, `"`+jsonPathBody(newRoot)+`"`) {
 		t.Fatalf("new exact root missing:\n%s", data)
 	}
-	if !strings.Contains(data, `"`+worktree+`"`) {
+	if !strings.Contains(data, `"`+jsonPathBody(worktree)+`"`) {
 		t.Fatalf("prefixed worktree path should not be rewritten:\n%s", data)
 	}
 }
@@ -172,4 +174,60 @@ func pathCarrierOccurrences(results []projectPathCarrierResult) map[string]int {
 		occurrences[result.Label] = result.Occurrences
 	}
 	return occurrences
+}
+
+// jsonPathBody is a path as it is spelled between the quotes of a JSON string:
+// a Windows path has its backslashes escaped.
+func jsonPathBody(path string) string {
+	return strings.Trim(testpath.JSONString(path), `"`)
+}
+
+// A carrier spells a path inside a quoted string, so a Windows path appears
+// there with escaped backslashes. These use fixed strings so they run the same
+// way on every OS.
+func TestProjectPathCarrierTextEscapesPerFormat(t *testing.T) {
+	cases := []struct {
+		name    string
+		carrier string
+		value   string
+		want    string
+	}{
+		{"json escapes backslashes", "a/.mcp.json", `C:\users\x\haft`, `C:\\users\\x\\haft`},
+		{"toml escapes backslashes", "a/config.toml", `C:\users\x\haft`, `C:\\users\\x\\haft`},
+		{"json escapes a quote", "a/.mcp.json", `/tmp/a"b`, `/tmp/a\"b`},
+		{"unix path is unchanged", "a/.mcp.json", "/home/u/haft", "/home/u/haft"},
+		{"unknown format is unchanged", "a/notes.txt", `C:\users\x`, `C:\users\x`},
+	}
+	for _, tc := range cases {
+		if got := projectPathCarrierText(tc.carrier, tc.value); got != tc.want {
+			t.Errorf("%s: projectPathCarrierText(%q, %q) = %q, want %q", tc.name, tc.carrier, tc.value, got, tc.want)
+		}
+	}
+}
+
+func TestRepairLiteralProjectRootRewritesEscapedWindowsPaths(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".mcp.json")
+	oldRoot := `C:\old\haft`
+	newRoot := `C:\new\haft`
+	// This is how a real .mcp.json spells those roots.
+	before := `{"env":{"HAFT_PROJECT_ROOT":"C:\\old\\haft"}}`
+	after := `{"env":{"HAFT_PROJECT_ROOT":"C:\\new\\haft"}}`
+	if err := os.WriteFile(path, []byte(before), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n := countProjectPathOccurrences(path, before, projectPathRepairLiteral, oldRoot); n != 1 {
+		t.Fatalf("occurrences = %d, want 1", n)
+	}
+
+	changed, _, err := repairLiteralProjectRoot(path, oldRoot, newRoot)
+	if err != nil || !changed {
+		t.Fatalf("repairLiteralProjectRoot changed = %v, err = %v", changed, err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != after {
+		t.Fatalf("repaired file = %s, want %s", got, after)
+	}
 }

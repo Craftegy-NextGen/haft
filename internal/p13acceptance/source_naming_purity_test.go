@@ -226,7 +226,8 @@ func containsRestrictedSourceLabel(tokens [][]rune, label restrictedSourceLabel)
 }
 
 func sourceNamingExcludedDirectory(relative string, name string) bool {
-	if relative == "data/FPF" {
+	// relative is in OS form (it comes from filepath.Rel), like the .haft check below.
+	if relative == filepath.FromSlash("data/FPF") {
 		return true
 	}
 	if strings.HasPrefix(relative, ".haft"+string(filepath.Separator)) {

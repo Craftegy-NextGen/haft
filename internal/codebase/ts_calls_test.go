@@ -40,7 +40,7 @@ function run() {
 		}
 	}
 	write(filepath.Join("pkg", "bar.ts"), bar)
-	mainRel := filepath.Join("pkg", "main.ts")
+	mainRel := "pkg/main.ts"
 	write(mainRel, main)
 
 	jsts := &JSTSLang{}
@@ -81,7 +81,7 @@ func TestTSResolverPersistsTruthfulOutcomes(t *testing.T) {
 		}
 	}
 	write(filepath.Join("pkg", "target.ts"), "export function helper() { return 1 }\n")
-	mainRel := filepath.Join("pkg", "main.ts")
+	mainRel := "pkg/main.ts"
 	write(mainRel, `import { helper } from './target'
 
 function run() {
@@ -238,7 +238,7 @@ function setup(btn) {
 		}
 	}
 	write(filepath.Join("pkg", "handlers.ts"), handlers)
-	mainRel := filepath.Join("pkg", "main.ts")
+	mainRel := "pkg/main.ts"
 	write(mainRel, main)
 
 	jsts := &JSTSLang{}
@@ -307,7 +307,7 @@ export const session = {
 		}
 	}
 
-	mainRel := filepath.Join("pkg", "main.ts")
+	mainRel := "pkg/main.ts"
 	jsts := &JSTSLang{}
 	edges, err := jsts.ResolveFileEdges(ctx, root, mainRel, st)
 	if err != nil {
@@ -338,7 +338,7 @@ export const session = {
 			t.Errorf("missing %s; got %v", expected, calls)
 		}
 	}
-	if targetFiles["run->helper"] != filepath.Join("pkg", "helpers.ts") {
+	if targetFiles["run->helper"] != "pkg/helpers.ts" {
 		t.Fatalf("import proof lost: run->helper targeted %q", targetFiles["run->helper"])
 	}
 	if len(calls) != 3 {

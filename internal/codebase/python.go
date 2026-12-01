@@ -52,6 +52,7 @@ func (p *PythonLang) DetectModules(projectRoot string) ([]Module, error) {
 		if err != nil {
 			return nil
 		}
+		relDir = filepath.ToSlash(relDir)
 
 		if seen[relDir] {
 			return nil

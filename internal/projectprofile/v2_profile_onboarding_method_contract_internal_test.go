@@ -3,6 +3,7 @@ package projectprofile
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"runtime"
 	"slices"
 	"testing"
 )
@@ -130,6 +131,14 @@ func TestHistoricalProfileOnboardingV1CanonicalBytesRemainFrozen(t *testing.T) {
 	}
 	assertFrozenProfileOnboardingBytes(t, "MethodDescription v1", descriptionJSON, "58d12536d3326d3f45ed28eb3f38180b04c2e44460729a9e83201bc12a414dff")
 	assertFrozenProfileOnboardingBytes(t, "MethodContract v1", contractJSON, "433328c9fb275a7d88c95c62be6c09e2db034823c7d1ca2f77b713e15a9081d7")
+	if runtime.GOOS == "windows" {
+		// The Work record embeds the project root and digests derived from it,
+		// and the project root is an OS-native absolute path. This hash was
+		// frozen against the Unix root /tmp/haft-project, so no Windows root
+		// can reproduce it. The two descriptions above are root-independent and
+		// are still checked.
+		t.Skip("Work v1 hash is frozen against a Unix project root")
+	}
 	assertFrozenProfileOnboardingBytes(t, "Work v1", recordJSON, "0c483a177ea40922fe6549376aa1aace8ed8d1a9db3d7eb321e411ce89073ab6")
 }
 

@@ -176,6 +176,7 @@ func TestIndexObservationFreshnessPolicy(t *testing.T) {
 }
 
 func TestEnsureIndexSameProcessSingleFlight(t *testing.T) {
+	requireCodeIndexLeasePlatform(t)
 	fixture := newIndexCoordinatorFixture(t, "qnt_a1a1a1a1")
 	writeCoordinatorSource(t, fixture.root, "package sample\nfunc A() {}\n")
 
@@ -260,6 +261,7 @@ func TestEnsureIndexSameProcessSingleFlight(t *testing.T) {
 }
 
 func TestEnsureIndexRejectsCorruptLedgerBeforeParserWork(t *testing.T) {
+	requireCodeIndexLeasePlatform(t)
 	fixture := newIndexCoordinatorFixture(t, "qnt_c0c0c0c0")
 	writeCoordinatorSource(t, fixture.root, "package sample\nfunc A() {}\n")
 	service := NewServiceWithIndexCoordinator(
@@ -349,6 +351,7 @@ func TestEnsureIndexRejectsCorruptLedgerBeforeParserWork(t *testing.T) {
 }
 
 func TestEnsureIndexStartupDefersAndRequestRetains(t *testing.T) {
+	requireCodeIndexLeasePlatform(t)
 	fixture := newIndexCoordinatorFixture(t, "qnt_b2b2b2b2")
 	writeCoordinatorSource(t, fixture.root, "package sample\nfunc A() {}\n")
 	service := NewServiceWithIndexCoordinator(fixture.store, fixture.coordinator)
@@ -405,6 +408,7 @@ func TestEnsureIndexStartupDefersAndRequestRetains(t *testing.T) {
 }
 
 func TestEnsureIndexDistinctProjectsRemainParallel(t *testing.T) {
+	requireCodeIndexLeasePlatform(t)
 	left := newIndexCoordinatorFixture(t, "qnt_c3c3c3c3")
 	right := newIndexCoordinatorFixture(t, "qnt_d4d4d4d4")
 	writeCoordinatorSource(t, left.root, "package left\nfunc Left() {}\n")

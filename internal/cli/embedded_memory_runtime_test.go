@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/m0n0x41d/haft/internal/fpf/typeenv"
+	"github.com/m0n0x41d/haft/internal/testpath"
 	_ "modernc.org/sqlite"
 )
 
@@ -32,7 +33,7 @@ func TestOpenFPFDBExtractsImmutableReadOnlyImage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("stat extracted database: %v", err)
 	}
-	if got := info.Mode().Perm(); got != 0400 {
+	if got := info.Mode().Perm(); !testpath.PermMatches(got, 0400) {
 		t.Fatalf("extracted database mode = %04o, want 0400", got)
 	}
 	if got := database.Stats().MaxOpenConnections; got != 1 {

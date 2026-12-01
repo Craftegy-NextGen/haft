@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/m0n0x41d/haft/internal/initplanning"
 	"github.com/m0n0x41d/haft/internal/project"
 )
 
@@ -109,7 +110,7 @@ func planPublicExactFile(
 	expectedDigest := publicContentDigest(existing)
 	kind := publicExactFileReplace
 	if expectedDigest == renderedDigest &&
-		info.Mode().Perm() == mode.Perm() {
+		initplanning.ObservedModeMatches(info.Mode(), mode) {
 		kind = publicExactFilePreserve
 	}
 	return publicExactFileEffect{

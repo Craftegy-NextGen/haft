@@ -1,6 +1,7 @@
 package testpath
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,5 +129,33 @@ func TestTOMLEscapeDoublesBackslashesAndEscapesQuotes(t *testing.T) {
 	}
 	if got, want := TOMLEscape(`a"b`), `a\"b`; got != want {
 		t.Fatalf("TOMLEscape = %q, want %q", got, want)
+	}
+}
+
+// Windows reports 0666 for a writable file and 0444 for a read-only one, so a
+// test that created a file with 0600 or 0640 can only see the writable bit.
+func TestPermMatchesComparesTheWholeSetOffWindowsAndOnlyTheWritableBitOnIt(t *testing.T) {
+	cases := []struct {
+		name string
+		goos string
+		got  fs.FileMode
+		want fs.FileMode
+		ok   bool
+	}{
+		{"linux equal", "linux", 0o640, 0o640, true},
+		{"linux differs", "linux", 0o666, 0o640, false},
+		{"darwin differs", "darwin", 0o644, 0o600, false},
+		{"windows writable for 0600", "windows", 0o666, 0o600, true},
+		{"windows writable for 0640", "windows", 0o666, 0o640, true},
+		{"windows read-only for 0400", "windows", 0o444, 0o400, true},
+		{"windows read-only is not writable", "windows", 0o444, 0o600, false},
+		{"windows writable is not read-only", "windows", 0o666, 0o400, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := permMatchesFor(tc.goos, tc.got, tc.want); got != tc.ok {
+				t.Fatalf("permMatchesFor(%s, %#o, %#o) = %v, want %v", tc.goos, tc.got, tc.want, got, tc.ok)
+			}
+		})
 	}
 }

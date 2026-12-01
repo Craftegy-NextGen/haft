@@ -223,7 +223,7 @@ func observePublicAgentSkillsEffect(
 	)
 	kind := publicAgentSkillsReplace
 	if digest == output.Digest() &&
-		info.Mode().Perm() == output.Mode().Perm() {
+		initplanning.ObservedModeMatches(info.Mode(), output.Mode()) {
 		kind = publicAgentSkillsPreserve
 	}
 	return publicAgentSkillsEffect{

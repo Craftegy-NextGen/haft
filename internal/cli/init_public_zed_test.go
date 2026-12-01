@@ -85,7 +85,7 @@ func TestTypedPublicZedAcceptsJSONCAndPreservesForeignSemantics(
 	if err != nil {
 		t.Fatalf("stat Zed settings: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if !testpath.PermMatches(info.Mode().Perm(), 0o600) {
 		t.Fatalf("Zed settings mode = %o, want 600", info.Mode().Perm())
 	}
 	if err := runTypedPublicZedForTest(t); err != nil {

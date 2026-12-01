@@ -61,6 +61,7 @@ func (g *GoLang) DetectModules(projectRoot string) ([]Module, error) {
 			if err != nil {
 				return nil
 			}
+			relDir = filepath.ToSlash(relDir)
 			if relDir == "." {
 				relDir = ""
 			}
@@ -124,6 +125,7 @@ func (g *GoLang) ParseImports(
 	if goModDir != "" {
 		modulePath = readGoModulePathFromDir(goModDir)
 		goModPrefix, _ = filepath.Rel(projectRoot, goModDir)
+		goModPrefix = filepath.ToSlash(goModPrefix)
 		if goModPrefix == "." {
 			goModPrefix = ""
 		}
