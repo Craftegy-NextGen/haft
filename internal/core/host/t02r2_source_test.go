@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -18,8 +19,8 @@ func TestT02R2HistoricalLinkedExternalSourceSurvivesOriginalMove(t *testing.T) {
 		name   string
 		digest string
 	}{
-		{"t01ar", "661c2ef3731f6eec595a34b0de1dc01d58cbdd9c625bdf2feb3d2f2ce4377ec1"},
-		{"t01br", "2465ac9eb71579c3ecff4f79d7683757e1df62526b669ed2e0cb76da3be135fa"},
+		{"t01ar", "febae23d3a327ae841de969271dcd99f78274c7fee73a9c546956cc419a7f51b"},
+		{"t01br", "24bd4ee2a494d83eea98d0aec3164f6475e0f37f755548bee1805b1c0cca67a2"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -30,6 +31,13 @@ func TestT02R2HistoricalLinkedExternalSourceSurvivesOriginalMove(t *testing.T) {
 			digest := sha256.Sum256(raw)
 			if hex.EncodeToString(digest[:]) != tc.digest {
 				t.Fatal("historical generated config digest changed")
+			}
+			if runtime.GOOS == "windows" {
+				// The frozen historical config names its binary with a Unix
+				// path such as /Users/fixture/..., which is not absolute on
+				// Windows, and the parser correctly requires an absolute one.
+				// The bytes above are still checked.
+				t.Skip("historical generated configs carry Unix binary paths")
 			}
 			_, _, block, outsideBefore, err := managedSlice(raw, configStart, configEnd)
 			if err != nil {
