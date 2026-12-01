@@ -539,6 +539,7 @@ func TestResolvedProfileGenerationPreservesExactV1(t *testing.T) {
 }
 
 func TestExecutableIdentityBindsBytesModeAndSymlinkChain(t *testing.T) {
+	skipExecutableIdentityOnWindows(t)
 	directory := t.TempDir()
 	firstTarget := filepath.Join(directory, "tool-v1")
 	secondTarget := filepath.Join(directory, "tool-v2")
@@ -595,6 +596,7 @@ func TestExecutableIdentityBindsBytesModeAndSymlinkChain(t *testing.T) {
 }
 
 func TestExecutableIdentityBindsGoToolDirectoryBytes(t *testing.T) {
+	skipExecutableIdentityOnWindows(t)
 	directory := t.TempDir()
 	tool := filepath.Join(directory, "compile")
 	if err := os.WriteFile(tool, []byte("compile-v1"), 0o755); err != nil {
@@ -2753,4 +2755,15 @@ func digestCanonicalJSON(value any) (string, error) {
 func sha256Prefixed(content []byte) string {
 	digest := sha256.Sum256(content)
 	return "sha256:" + hex.EncodeToString(digest[:])
+}
+
+// skipExecutableIdentityOnWindows skips a test of the executable identity, which
+// binds a file's POSIX mode and symlink chain. A Windows file has no execute
+// bit, so there is nothing for these tests to bind. The P13 acceptance job that
+// uses this identity runs on Unix.
+func skipExecutableIdentityOnWindows(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("executable identity binds the POSIX mode and symlink chain; P13 acceptance runs on Unix")
+	}
 }
