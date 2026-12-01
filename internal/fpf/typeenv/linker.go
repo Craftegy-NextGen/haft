@@ -350,6 +350,11 @@ var c3ContractDescriptors = map[C3ContractKind]c3ContractDescriptor{
 		family: familyKindGuardSeparationContract,
 		symbol: c3SymbolBuilder("FPF.C3.GuardSeparation", typedmemory.NewConstraintID, typedmemory.ConstraintSymbolRef),
 	},
+	C3KindUseAdaptationContract: {
+		name:   "kind_use_adaptation",
+		family: familyRoleMaskContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindUseAdaptationDeclaration", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
 }
 
 func c3SourceContractSymbol(

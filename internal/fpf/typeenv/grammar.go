@@ -3,6 +3,7 @@ package typeenv
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/m0n0x41d/haft/internal/fpf"
@@ -360,6 +361,7 @@ const (
 	C3KindBridgeContract
 	C3RoleMaskContract
 	C3KindGuardSeparationContract
+	C3KindUseAdaptationContract
 )
 
 func (kind C3ContractKind) String() string {
@@ -487,9 +489,9 @@ func parseSlotRules(unit fpf.SourceUnit) GrammarOutcome {
 	for _, match := range matches {
 		ruleID := strings.TrimSpace(match[1])
 		label := strings.TrimSpace(match[2])
-		expectedLabel, known := expected[ruleID]
+		_, known := expected[ruleID]
 		_, duplicate := seen[ruleID]
-		if !known || duplicate || label != expectedLabel {
+		if !known || duplicate || !isAcceptedSlotRuleLabel(ruleID, label) {
 			return malformedGrammar(
 				unit,
 				"slot_rule_set_mismatch",
@@ -530,21 +532,27 @@ type currentRelationSlotSpec struct {
 }
 
 func currentRelationGrammarSpecs() []currentRelationGrammarSpec {
+	constitutionWitnesses := []string{
+		"`EpistemeConstitutionRelation` obtains exactly when",
+		"relation occurrence is participant-determined",
+	}
 	return []currentRelationGrammarSpec{
 		{
 			signatureSourceID: "C.2.1:4.2.1",
 			semanticsSourceID: "C.2.1:4.2.2",
 			relationName:      "EpistemeConstitutionRelation",
 			signatureName:     "EpistemeConstitutionRelationSignature",
-			slotEditions: [][]currentRelationSlotSpec{{
-				{slotKind: "ClaimGraphSlot", valueKind: "U.ClaimGraph", refMode: "ByValue"},
-				{slotKind: "EntityOfConcernSlot", valueKind: "U.Entity", refMode: "U.EntityRef"},
-				{slotKind: "ReferenceSchemeSlot", valueKind: "U.ReferenceScheme", refMode: "ByValue"},
-			}},
-			semanticWitnessEditions: [][]string{{
-				"`EpistemeConstitutionRelation` obtains exactly when",
-				"relation occurrence is participant-determined",
-			}},
+			slotEditions: [][]currentRelationSlotSpec{
+				{
+					{slotKind: "ClaimGraphSlot", valueKind: "U.ClaimGraph", refMode: "ByValue"},
+					{slotKind: "EntityOfConcernSlot", valueKind: "U.Entity", refMode: "U.EntityRef"},
+					{slotKind: "ReferenceSchemeSlot", valueKind: "U.ReferenceScheme", refMode: "ByValue"},
+				},
+				{
+					{slotKind: "EntityOfConcernSlot", valueKind: "U.Entity", refMode: "U.EntityRef"},
+				},
+			},
+			semanticWitnessEditions: [][]string{constitutionWitnesses},
 		},
 		{
 			signatureSourceID: "C.2.1:4.3",
@@ -555,13 +563,23 @@ func currentRelationGrammarSpecs() []currentRelationGrammarSpec {
 				{slotKind: "GroundedEpistemeSlot", valueKind: "U.Episteme", refMode: "U.EpistemeRef"},
 				{slotKind: "GroundingHolonSlot", valueKind: "U.Holon", refMode: "U.HolonRef"},
 			}},
-			semanticWitnessEditions: [][]string{{
-				"`EpistemeEmpiricalGroundingRelation` over participants `(E,H)`",
-				"with `covered=C`",
-				"obtains exactly while every empirical claim",
-				"One occurrence is identified by `<episteme, exact covered claim subgraph, grounding holon,",
-				"maximal continuous interval during which the complete coverage predicate is true>`",
-			}},
+			semanticWitnessEditions: [][]string{
+				{
+					"`EpistemeEmpiricalGroundingRelation` over participants `(E,H)`",
+					"with `covered=C`",
+					"obtains exactly while every empirical claim",
+					"One occurrence is identified by `<episteme, exact covered claim subgraph, grounding holon,",
+					"maximal continuous interval during which the complete coverage predicate is true>`",
+				},
+				{
+					"`EpistemeEmpiricalGroundingRelation` over participants `(E,H)`",
+					"with `covered=C`",
+					"obtains exactly while exact covered claim subgraph `C` contains at least one empirical claim",
+					"every empirical claim in `C` has a current claim-to-world mapping",
+					"One occurrence is identified by `<episteme, exact covered claim subgraph, grounding holon,",
+					"maximal continuous interval during which the complete coverage predicate is true>`",
+				},
+			},
 		},
 		{
 			signatureSourceID: "C.2.1:4.5",
@@ -572,10 +590,16 @@ func currentRelationGrammarSpecs() []currentRelationGrammarSpec {
 				{slotKind: "EarlierEpistemeSlot", valueKind: "U.Episteme", refMode: "U.EpistemeRef"},
 				{slotKind: "LaterEpistemeSlot", valueKind: "U.Episteme", refMode: "U.EpistemeRef"},
 			}},
-			semanticWitnessEditions: [][]string{{
-				"The relation obtains when",
-				"One occurrence is participant-determined",
-			}},
+			semanticWitnessEditions: [][]string{
+				{
+					"The relation obtains when",
+					"One occurrence is participant-determined",
+				},
+				{
+					"The relation obtains only when all of these conditions hold:",
+					"One occurrence is identified by the exact `<earlier episteme, later episteme>` pair.",
+				},
+			},
 		},
 	}
 }
@@ -763,6 +787,19 @@ func currentSlotRuleLabels() map[string]string {
 	}
 }
 
+// acceptedSlotRuleAliases lists alternate labels accepted in later FPF editions
+// for a rule whose identity is unchanged; declared labels stay verbatim.
+var acceptedSlotRuleAliases = map[string][]string{
+	"A6.5-S5": {"DirectPredicateDefinition"},
+}
+
+func isAcceptedSlotRuleLabel(ruleID, label string) bool {
+	if label == currentSlotRuleLabels()[ruleID] {
+		return true
+	}
+	return slices.Contains(acceptedSlotRuleAliases[ruleID], label)
+}
+
 func isExactStructuralSection(unit fpf.SourceUnit, owner, sourceID string) bool {
 	return unit.ParentPatternID == owner && unit.SourceID == sourceID
 }
@@ -785,200 +822,387 @@ func currentC3ContractGrammarSpecs() []c3ContractGrammarSpec {
 		{
 			owner:    "C.3.1",
 			sourceID: "C.3.1:4",
-			editions: []c3ContractEdition{{
-				kind:       C3SubkindRelationContract,
-				designator: "U.SubkindOf",
-				coordinates: []string{
-					"narrower_kind",
-					"broader_kind",
-					"effective_reference_scheme_edition",
-					"SubkindOfObtains",
-					"participant_and_reference_scheme_occurrence_identity",
-					"separate_c2_1_assertion_episteme",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3SubkindRelationContract,
+					designator: "U.SubkindOf",
+					coordinates: []string{
+						"narrower_kind",
+						"broader_kind",
+						"effective_reference_scheme_edition",
+						"SubkindOfObtains",
+						"participant_and_reference_scheme_occurrence_identity",
+						"separate_c2_1_assertion_episteme",
+					},
+					required: []string{
+						"| `U.SubkindOf` |",
+						"`SubkindOfObtains(k1, k2; RS)`",
+						"`R_sub : U.SubkindOf`",
+						"subkind assertion episteme",
+						"Participant identities plus the exact effective reference-scheme edition determine its identity.",
+					},
 				},
-				required: []string{
-					"| `U.SubkindOf` |",
-					"`SubkindOfObtains(k1, k2; RS)`",
-					"`R_sub : U.SubkindOf`",
-					"subkind assertion episteme",
-					"Participant identities plus the exact effective reference-scheme edition determine its identity.",
+				{
+					kind:       C3SubkindRelationContract,
+					designator: "U.SubkindOf",
+					coordinates: []string{
+						"narrower_kind",
+						"broader_kind",
+						"SubkindOfObtains",
+						"participant_occurrence_identity",
+						"separate_c2_1_assertion_episteme",
+					},
+					required: []string{
+						"| `U.SubkindOf` |",
+						"`SubkindOfObtains(k1, k2)`",
+						"`R_sub : U.SubkindOf`",
+						"subkind assertion episteme",
+						"The ordered kind participants determine occurrence identity",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.1",
 			sourceID: "C.3.1:5",
-			editions: []c3ContractEdition{{
-				kind:       C3SubkindOrderContract,
-				designator: "SubkindOfObtains",
-				coordinates: []string{
-					"reflexive",
-					"transitive",
-					"antisymmetric",
-					"same_candidate",
-					"same_context_slice",
-					"aligned_kind_signature_editions",
-					"unknown_is_non_settlement",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3SubkindOrderContract,
+					designator: "SubkindOfObtains",
+					coordinates: []string{
+						"reflexive",
+						"transitive",
+						"antisymmetric",
+						"same_candidate",
+						"same_context_slice",
+						"aligned_kind_signature_editions",
+						"unknown_is_non_settlement",
+					},
+					required: []string{
+						"Keep a partial order over obtaining facts.",
+						"Reflexivity, transitivity, and antisymmetry",
+						"same candidate and context slice",
+						"`unknown` remains non-settlement",
+					},
 				},
-				required: []string{
-					"Keep a partial order over obtaining facts.",
-					"Reflexivity, transitivity, and antisymmetry",
-					"same candidate and context slice",
-					"`unknown` remains non-settlement",
+				{
+					kind:       C3SubkindOrderContract,
+					designator: "SubkindOfObtains",
+					coordinates: []string{
+						"reflexive",
+						"transitive",
+						"classification_equivalence_for_alignment",
+						"equivalence_not_kind_identity",
+					},
+					required: []string{
+						"Keep a preorder over obtaining facts.",
+						"Reflexivity and transitivity apply.",
+						"Mutual facts between distinct kinds record classification equivalence for that alignment",
+						"they do not imply kind identity",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.2",
 			sourceID: "C.3.2:5",
-			editions: []c3ContractEdition{{
-				kind:       C3KindSignatureContract,
-				designator: "KindSignature",
-				coordinates: []string{
-					"local_kind_entity_of_concern",
-					"candidate_value_kind",
-					"direct_feature_criterion",
-					"context_slice_conditions",
-					"effective_reference_scheme",
-					"assumptions_dependencies_versions_units_temporal_policy",
-					"formality",
-					"optional_extent_rule",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3KindSignatureContract,
+					designator: "KindSignature",
+					coordinates: []string{
+						"local_kind_entity_of_concern",
+						"candidate_value_kind",
+						"direct_feature_criterion",
+						"context_slice_conditions",
+						"effective_reference_scheme",
+						"assumptions_dependencies_versions_units_temporal_policy",
+						"formality",
+						"optional_extent_rule",
+					},
+					required: []string{
+						"the exact local kind that is its `EntityOfConcern`",
+						"the candidate `ValueKind`",
+						"direct governed candidate qualities, relations, constructive grounding, or other features",
+						"the exact `U.ContextSlice` conditions",
+						"the effective `U.ReferenceScheme`",
+						"named assumptions, dependencies, standards, versions, units, and temporal policy",
+						"its `U.Formality`",
+						"an optional `ExtentRule`",
+					},
 				},
-				required: []string{
-					"the exact local kind that is its `EntityOfConcern`",
-					"the candidate `ValueKind`",
-					"direct governed candidate qualities, relations, constructive grounding, or other features",
-					"the exact `U.ContextSlice` conditions",
-					"the effective `U.ReferenceScheme`",
-					"named assumptions, dependencies, standards, versions, units, and temporal policy",
-					"its `U.Formality`",
-					"an optional `ExtentRule`",
+				{
+					kind:       C3KindSignatureContract,
+					designator: "KindSignature",
+					coordinates: []string{
+						"local_kind_entity_of_concern",
+						"candidate_value_kind",
+						"membership_condition",
+						"context_slice_applicability",
+						"effective_reference_scheme",
+						"assumptions_and_dependencies",
+						"expression_properties",
+						"optional_extent_rule",
+					},
+					required: []string{
+						"the exact kind that is its `EntityOfConcern`",
+						"the candidate `ValueKind`",
+						"the membership condition in terms of directly governed candidate qualities",
+						"the exact `U.ContextSlice` applicability",
+						"the effective reference scheme",
+						"the assumptions and dependencies on which the criterion relies",
+						"the expression properties needed for its intended use under C.2.3",
+						"an optional `ExtentRule`",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.2",
 			sourceID: "C.3.2:6",
-			editions: []c3ContractEdition{{
-				kind:       C3KindClassificationJudgementContract,
-				designator: "J",
-				coordinates: []string{
-					"candidate",
-					"local_kind",
-					"kind_signature_edition",
-					"context_slice",
-					"true",
-					"false",
-					"unknown",
-					"direct_features_separate_from_evidence",
-					"guard_disposition_separate",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3KindClassificationJudgementContract,
+					designator: "J",
+					coordinates: []string{
+						"candidate",
+						"local_kind",
+						"kind_signature_edition",
+						"context_slice",
+						"true",
+						"false",
+						"unknown",
+						"direct_features_separate_from_evidence",
+						"guard_disposition_separate",
+					},
+					required: []string{
+						"`J(candidate, kind, signatureEdition, slice) ∈ {true, false, unknown}`",
+						"Pin all four inputs.",
+						"Evaluate direct governed features.",
+						"gives `unknown`, not `false`",
+						"Separate support from satisfaction.",
+						"Separate guard disposition.",
+					},
 				},
-				required: []string{
-					"`J(candidate, kind, signatureEdition, slice) ∈ {true, false, unknown}`",
-					"Pin all four inputs.",
-					"Evaluate direct governed features.",
-					"gives `unknown`, not `false`",
-					"Separate support from satisfaction.",
-					"Separate guard disposition.",
+				{
+					kind:       C3KindClassificationJudgementContract,
+					designator: "J",
+					coordinates: []string{
+						"candidate",
+						"local_kind",
+						"kind_signature_edition",
+						"context_slice",
+						"admissibility",
+						"true",
+						"false",
+						"unknown",
+						"condition_separate_from_evidentiary_use",
+						"guard_disposition_separate",
+					},
+					required: []string{
+						"`A(candidate, kind, signatureEdition, slice) ∈ {admissible, not-applicable}`",
+						"`J(candidate, kind, signatureEdition, slice) ∈ {true, false, unknown}`",
+						"**Pin the inputs.**",
+						"**Check admissibility.**",
+						"**Evaluate the governed condition.**",
+						"**Keep non-settlement visible.**",
+						"**Distinguish condition from evidentiary use.**",
+						"**Separate guard disposition.**",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.2",
 			sourceID: "C.3.2:7",
-			editions: []c3ContractEdition{{
-				kind:       C3KindExtensionContract,
-				designator: "KindExtension",
-				coordinates: []string{
-					"local_kind",
-					"kind_signature_edition",
-					"context_slice",
-					"declared_candidate_domain",
-					"true_candidates_only",
-					"named_receiving_use",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3KindExtensionContract,
+					designator: "KindExtension",
+					coordinates: []string{
+						"local_kind",
+						"kind_signature_edition",
+						"context_slice",
+						"declared_candidate_domain",
+						"true_candidates_only",
+						"named_receiving_use",
+					},
+					required: []string{
+						"Materialize `KindExtension(k, slice)` only when",
+						"Pin the `KindSignature` edition",
+						"without inventing `U.EntitySet`",
+						"whose pinned judgment is `true`",
+						"They do not create a collection holon, an A.14 membership occurrence, a direct classification relation, or the candidate features.",
+					},
 				},
-				required: []string{
-					"Materialize `KindExtension(k, slice)` only when",
-					"Pin the `KindSignature` edition",
-					"without inventing `U.EntitySet`",
-					"whose pinned judgment is `true`",
-					"They do not create a collection holon, an A.14 membership occurrence, a direct classification relation, or the candidate features.",
+				{
+					kind:       C3KindExtensionContract,
+					designator: "KindExtension",
+					coordinates: []string{
+						"local_kind",
+						"kind_signature_edition",
+						"context_slice",
+						"declared_candidate_domain",
+						"true_candidates_only",
+						"named_receiving_use",
+					},
+					required: []string{
+						"Materialize `KindExtension(k, slice)` only when",
+						"Pin the signature edition",
+						"without inventing `U.EntitySet`",
+						"whose judgement is `true`",
+						"Treat braces, rows, indexes, or database results as representations.",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.3",
 			sourceID: "C.3.3:5",
-			editions: []c3ContractEdition{{
-				kind:       C3KindBridgeContract,
-				designator: "KindBridge",
-				coordinates: []string{
-					"source_local_kind",
-					"target_local_kind",
-					"source_reference_scheme_edition",
-					"target_reference_scheme_edition",
-					"direction",
-					"definedness",
-					"separate_bridge_assertion",
-					"fresh_target_judgement",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3KindBridgeContract,
+					designator: "KindBridge",
+					coordinates: []string{
+						"source_local_kind",
+						"target_local_kind",
+						"source_reference_scheme_edition",
+						"target_reference_scheme_edition",
+						"direction",
+						"definedness",
+						"separate_bridge_assertion",
+						"fresh_target_judgement",
+					},
+					required: []string{
+						"A `KindBridge` occurrence is an obtaining direct relation between one exact source local `U.Kind` and one exact target local `U.Kind`.",
+						"source and target scheme editions",
+						"Keep the direct relation separate from the C.2.1 bridge-assertion episteme",
+						"`J(candidate, targetKind, targetSignatureEdition, TargetSlice) ∈ {true, false, unknown}`",
+						"is never reused as target truth",
+					},
 				},
-				required: []string{
-					"A `KindBridge` occurrence is an obtaining direct relation between one exact source local `U.Kind` and one exact target local `U.Kind`.",
-					"source and target scheme editions",
-					"Keep the direct relation separate from the C.2.1 bridge-assertion episteme",
-					"`J(candidate, targetKind, targetSignatureEdition, TargetSlice) ∈ {true, false, unknown}`",
-					"is never reused as target truth",
+				{
+					kind:       C3KindBridgeContract,
+					designator: "KindBridge",
+					coordinates: []string{
+						"source_local_kind",
+						"target_local_kind",
+						"distinct_kinds_only",
+						"direction",
+						"definedness",
+						"separate_bridge_assertion",
+						"receiving_candidate_evaluation",
+						"participant_determined_occurrence",
+					},
+					required: []string{
+						"**Open a bridge only for two distinct kinds.**",
+						"A `KindBridge` occurrence is an obtaining direct relation between one source kind and one target kind.",
+						"Its directional predicate states the correspondence and definedness required by the named receiving use.",
+						"**Keep the assertion separate.**",
+						"**For candidate-bearing use, evaluate the receiving candidate.**",
+						"the direct relation is participant-determined",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.4",
 			sourceID: "C.3.4:5",
-			editions: []c3ContractEdition{{
-				kind:       C3RoleMaskContract,
-				designator: "RoleMask",
-				coordinates: []string{
-					"candidate",
-					"base_local_kind",
-					"kind_signature_edition",
-					"role_mask_edition",
-					"context_slice",
-					"direct_candidate_feature_constraints",
-					"scope_expectations_separate",
-					"true_false_unknown",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3RoleMaskContract,
+					designator: "RoleMask",
+					coordinates: []string{
+						"candidate",
+						"base_local_kind",
+						"kind_signature_edition",
+						"role_mask_edition",
+						"context_slice",
+						"direct_candidate_feature_constraints",
+						"scope_expectations_separate",
+						"true_false_unknown",
+					},
+					required: []string{
+						"A `RoleMask` is a named, versioned C.2.1 declaration episteme.",
+						"additional direct candidate-feature predicates",
+						"routed separately to USM Scope",
+						"`J_mask(candidate, kind, kindSignatureEdition, roleMaskEdition, slice) ∈ {true, false, unknown}`",
+						"that refusal is not a `false` classification",
+					},
 				},
-				required: []string{
-					"A `RoleMask` is a named, versioned C.2.1 declaration episteme.",
-					"additional direct candidate-feature predicates",
-					"routed separately to USM Scope",
-					"`J_mask(candidate, kind, kindSignatureEdition, roleMaskEdition, slice) ∈ {true, false, unknown}`",
-					"that refusal is not a `false` classification",
+				{
+					kind:       C3KindUseAdaptationContract,
+					designator: "KindUseAdaptationDeclaration",
+					coordinates: []string{
+						"candidate",
+						"base_local_kind",
+						"kind_signature_edition",
+						"adaptation_declaration_edition",
+						"context_slice",
+						"adaptation_type",
+						"additional_candidate_conditions",
+						"scope_expectations_separate",
+						"true_false_unknown",
+					},
+					required: []string{
+						"A `KindUseAdaptationDeclaration` is a named, versioned C.2.1 declaration episteme about one local use.",
+						"the receiving use and adaptation type: constraint, vocabulary, or composite",
+						"additional directly governed candidate conditions",
+						"scope expectations routed separately through A.2.6",
+						"`J_kindUse(candidate, kind, kindSignatureEdition, adaptationDeclarationEdition, slice) ∈ {true, false, unknown}`",
+						"A vocabulary-only declaration adds no predicate and preserves the base judgment.",
+					},
 				},
-			}},
+			},
 		},
 		{
 			owner:    "C.3.A",
 			sourceID: "C.3.A:3",
-			editions: []c3ContractEdition{{
-				kind:       C3KindGuardSeparationContract,
-				designator: "GuardDisposition",
-				coordinates: []string{
-					"declaration_compatibility",
-					"candidate_classification",
-					"scope_coverage",
-					"evidence_freshness",
-					"bridge_applicability",
-					"action_disposition",
-					"true_false_unknown",
+			editions: []c3ContractEdition{
+				{
+					kind:       C3KindGuardSeparationContract,
+					designator: "GuardDisposition",
+					coordinates: []string{
+						"declaration_compatibility",
+						"candidate_classification",
+						"scope_coverage",
+						"evidence_freshness",
+						"bridge_applicability",
+						"action_disposition",
+						"true_false_unknown",
+					},
+					required: []string{
+						"Three classification values.",
+						"Separate guard disposition.",
+						"Both `false` and `unknown` normally cause fail-closed refusal",
+						"Scope separation.",
+						"Bridge separation.",
+					},
 				},
-				required: []string{
-					"Three classification values.",
-					"Separate guard disposition.",
-					"Both `false` and `unknown` normally cause fail-closed refusal",
-					"Scope separation.",
-					"Bridge separation.",
+				{
+					kind:       C3KindGuardSeparationContract,
+					designator: "GuardDisposition",
+					coordinates: []string{
+						"declaration_compatibility",
+						"candidate_admissibility",
+						"candidate_classification",
+						"scope_coverage",
+						"bridge_applicability",
+						"action_disposition",
+						"r_only_consequences",
+						"true_false_unknown",
+					},
+					required: []string{
+						"**Exact declarations.**",
+						"**Admissibility, then three classification values.**",
+						"**Separate guard disposition.**",
+						"Both `false` and `unknown` normally cause fail-closed refusal",
+						"**Scope separation.**",
+						"**Bridge separation.**",
+						"**R-only consequences.**",
+					},
 				},
-			}},
+			},
 		},
 	}
 }
