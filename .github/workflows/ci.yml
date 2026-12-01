@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, dev]
+    # Any base branch: a stacked pull request is based on the previous one's branch and would get no checks otherwise.
+    branches: ['**']
     # labeled lets the run-race label start the race qualification on a pull request.
     types: [opened, synchronize, reopened, labeled]
   push:
