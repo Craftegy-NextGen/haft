@@ -46,6 +46,17 @@ func TestExecutionRolePolicySourceValidityIsTheWindowNewWritesMustFit(t *testing
 		err := policy.VerifyCurrentForNewWrite(window)
 		if err == nil || !strings.Contains(err.Error(), "policy_source_not_current_for_new_write") {
 			t.Errorf("%s: window outside the validity was accepted: %v", tc.name, err)
+			continue
+		}
+		// The refusal must tell the operator what is stale and what to do.
+		for _, want := range []string{
+			validity.From().UTC().Format(time.RFC3339),
+			validity.Until().UTC().Format(time.RFC3339),
+			"re-approval",
+		} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("%s: refusal %q does not mention %q", tc.name, err.Error(), want)
+			}
 		}
 	}
 }
