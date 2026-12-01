@@ -58,13 +58,11 @@ jobs:
           cache-dependency-path: go.sum
       - name: Commits are by sashml or crafteng, without attribution lines
         run: |
-          # Only the commits this branch adds to main are checked. BASE_SHA is the pre-port upstream commit, and the
-          # range from it now contains the squash commit of the Windows port: the GitHub web UI commits a squash as
-          # noreply@github.com, with the id-prefixed author address and a Co-authored-by trailer.
+          # Only the commits this branch adds to main are checked. A squash made in the GitHub web UI or by the
+          # merge API is committed as noreply@github.com with the account as author; the filter accepts that
+          # pair, and a stacked pull request carries such a squash of the pull request below it.
           range="origin/main..$HEAD_SHA"
-          bad=$(git log --format='%ae%n%ce' "$range" | sort -u |
-            grep -vxF -e 'sashml@users.noreply.github.com' \
-                      -e '317125206+crafteng@users.noreply.github.com' || true)
+          bad=$(git log --format='%ae %ce' "$range" | awk -f scripts/ci/foreign-identities.awk | sort -u)
           if [ -n "$bad" ]; then echo "foreign identity: $bad" >&2; exit 1; fi
           if git log --format=%B "$range" | grep -inE '^co-authored-by:|generated with'; then
             echo "attribution line found" >&2; exit 1
