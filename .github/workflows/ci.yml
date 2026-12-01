@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    branches: [main, dev]
+    # Any base branch: a stacked pull request is based on the previous one's branch and would get no checks otherwise.
+    branches: ['**']
     # labeled lets the run-race label start the race qualification on a pull request.
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -61,34 +62,29 @@ jobs:
       - name: Verify FPF Query working-view token gate
         run: bash scripts/fpf_query_token_gate.sh
 
-      # One invocation instead of a per-package loop. The loop forced strictly
-      # sequential execution and gave up Go's package-level parallelism, which
-      # is the dominant cost of this job. `go test -coverprofile` accepts many
-      # packages and writes one merged profile; measured on this repository at
-      # GOMAXPROCS=4 the same ten packages take 40.3s looped and 14.7s in one
-      # call, with a byte-identical 21840-line profile and identical 73.9%
-      # total coverage.
+      # The tests run as concurrent shards of one partition (cmd/test-shard), not as
+      # one `go test ./...`. In a single call internal/cli is a serial chain of about
+      # 25 minutes (average concurrency 1.04, measured from the event timestamps of one
+      # run) and it alone set the wall time of this job. The partition is the one the
+      # race qualification uses (racequalification.Build), so every package and every
+      # top-level test of the large packages runs exactly once; the design and the
+      # evidence are in plans/ci/test-sharding.md.
       #
-      # `-v` is deliberately absent. It only adds output for PASSING tests;
-      # failing tests print their full output either way. With packages running
-      # concurrently that output interleaves, so dropping it costs no
-      # diagnostics and removes most of the log volume.
+      # 4 shards, as many concurrent commands as CPUs and one package at a time per
+      # command: the runner has 4 cores, so this keeps them busy without stacking
+      # builds on each other. Tune from the "test shard summary" the command prints
+      # (duration of every command), not by guessing.
+      #
+      # Every command prints its whole output under its own header when it ends, so a
+      # failing test is shown in full and never interleaved. Coverage profiles are
+      # merged into one coverage.out, as the single call produced before.
       - name: Collect coverage
         run: |
-          packages=$(go list ./... | grep -v /desktop)
-          if [ -z "$packages" ]; then
-            echo "no packages found for coverage collection" >&2
-            exit 1
-          fi
-
-          # Intentionally unquoted: the package list must word-split into
-          # separate arguments.
-          # shellcheck disable=SC2086
-          go test \
-            -timeout=90m \
-            -skip '^TestP13ConsolidatedAcceptance$' \
-            -coverprofile=coverage.out \
-            $packages
+          go run ./cmd/test-shard \
+            --shard-count 4 \
+            --timeout 90m \
+            --coverprofile coverage.out \
+            --scratch-dir "$RUNNER_TEMP/test-shard"
 
           if [ "$(wc -l < coverage.out)" -le 1 ]; then
             echo "coverage profile holds no measured statements" >&2
@@ -124,11 +120,10 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      # The no-mac pull request label drops the macOS leg (a macOS runner can be unavailable
+      # for the whole timeout). Pushes to main never carry it, so main always builds darwin.
       matrix:
-        include:
-          - { runner: ubuntu-latest,    goos: linux,  goarch: amd64 }
-          - { runner: ubuntu-24.04-arm, goos: linux,  goarch: arm64 }
-          - { runner: macos-latest,     goos: darwin, goarch: arm64 }
+        include: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'no-mac') && '[{"runner":"ubuntu-latest","goos":"linux","goarch":"amd64"},{"runner":"ubuntu-24.04-arm","goos":"linux","goarch":"arm64"}]' || '[{"runner":"ubuntu-latest","goos":"linux","goarch":"amd64"},{"runner":"ubuntu-24.04-arm","goos":"linux","goarch":"arm64"},{"runner":"macos-latest","goos":"darwin","goarch":"arm64"}]') }}
     steps:
       - uses: actions/checkout@v6
         with:

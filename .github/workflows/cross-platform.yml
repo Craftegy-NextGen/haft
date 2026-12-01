@@ -1,21 +1,25 @@
 # Fork-only cross-platform verification: the Windows port builds and is tested, and Linux and macOS behave as at
 # the base commit. Not part of any upstream proposal.
 #
-# Runs only when something is proposed for main, and on demand, so a merge is judged by:
+# Runs only when a pull request is proposed (to any base branch, so a stacked pull request is checked against the
+# one below it), and on demand, so a merge is judged by:
 #   required: hygiene, windows-build, windows-lint, unix-compare (Linux and macOS behave as at the base commit)
 #   informational: windows-test (set the repository variable HAFT_WINDOWS_TESTS_REQUIRED to true to require it)
 #
 # The quick-ci pull request label opts a PR out of the three slow test jobs (windows-test, unix-test and
 # unix-compare), which together cost well over an hour of runner time per push. What still runs is hygiene,
 # windows-build and windows-lint here, plus Lint, the supported-target builds and the Linux Test & Build in ci.yml.
-# Use it for changes that cannot affect behaviour (docs, CI, comments). A PR that changes behaviour should not
+# The no-mac label is narrower: it drops only the macOS legs (the darwin build in ci.yml, the darwin test trees and
+# their comparison here), for when a macOS runner is unavailable. Main and manual runs always include macOS.
+# Use quick-ci for changes that cannot affect behaviour (docs, CI, comments). A PR that changes behaviour should not
 # carry it, because the Linux and macOS comparison is what guards that. Pushes to main and manual runs are never
 # quick: the label only exists on pull requests.
 name: Cross-platform
 
 on:
   pull_request:
-    branches: [main]
+    # Any base branch: a stacked pull request is based on the previous one's branch and would get no checks otherwise.
+    branches: ['**']
     # labeled and unlabeled let adding or removing quick-ci start a run that honours it.
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
@@ -255,12 +259,9 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      # The no-mac pull request label drops the two macOS legs; unix-compare then judges Linux only.
       matrix:
-        include:
-          - { runner: ubuntu-latest, goos: linux,  tree: base }
-          - { runner: ubuntu-latest, goos: linux,  tree: head }
-          - { runner: macos-latest,  goos: darwin, tree: base }
-          - { runner: macos-latest,  goos: darwin, tree: head }
+        include: ${{ fromJSON(contains(github.event.pull_request.labels.*.name, 'no-mac') && '[{"runner":"ubuntu-latest","goos":"linux","tree":"base"},{"runner":"ubuntu-latest","goos":"linux","tree":"head"}]' || '[{"runner":"ubuntu-latest","goos":"linux","tree":"base"},{"runner":"ubuntu-latest","goos":"linux","tree":"head"},{"runner":"macos-latest","goos":"darwin","tree":"base"},{"runner":"macos-latest","goos":"darwin","tree":"head"}]') }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -313,7 +314,14 @@ jobs:
     if: ${{ always() && !contains(github.event.pull_request.labels.*.name, 'quick-ci') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Operating systems whose base and head results must both exist. no-mac removes darwin.
+      OSES: ${{ contains(github.event.pull_request.labels.*.name, 'no-mac') && 'linux' || 'linux darwin' }}
     steps:
+      # Only the comparison filter is needed from the tree.
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/ci
       - uses: actions/download-artifact@v4
         with:
           pattern: gotest-*-${{ env.HEAD_SHA }}
@@ -327,7 +335,7 @@ jobs:
               | [.Package, .Test, .Action] | @tsv' "$1" | sort -u
           }
           status=0
-          for os in linux darwin; do
+          for os in $OSES; do
             base="gotest-$os-base-$HEAD_SHA/gotest.json"
             head="gotest-$os-head-$HEAD_SHA/gotest.json"
             if [ ! -s "$base" ] || [ ! -s "$head" ]; then echo "$os: missing results" >&2; status=1; continue; fi
@@ -339,7 +347,9 @@ jobs:
             awk -F'\t' '$3 == "fail" {print $1 "\t" $2}' "$os-base.tsv" | sort -u > "$os-base-fail"
             comm -12 "$os-base-fail" "$os-head-fail" > "$os-failing-both"
             cut -f1,2 "$os-base.tsv" | sort -u > "$os-base-all"
-            comm -23 "$os-base-pass" "$os-head-pass" > "$os-regressed"
+            # A test that passes at head under a different package is a move, not a loss
+            # (scripts/ci/lost-tests.awk); a name that is gone, or a package that lost one, is reported.
+            awk -F '	' -f "$GITHUB_WORKSPACE/scripts/ci/lost-tests.awk" "$os-head-pass" "$os-base-pass" > "$os-regressed"
             comm -23 "$os-head-fail" "$os-base-all" > "$os-new-failing"
             {
               echo "### $os: main vs head"
