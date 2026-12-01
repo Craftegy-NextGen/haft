@@ -109,10 +109,6 @@ var priorGeneratedDigests = []map[string]string{
 	t01brGeneratedDigests,
 }
 
-func knownB1Generated(name string, raw []byte) bool {
-	return generatedDigestMatches(b1GeneratedDigests, name, raw)
-}
-
 func generatedDigestMatches(digests map[string]string, name string, raw []byte) bool {
 	want, ok := digests[name]
 	if !ok {
