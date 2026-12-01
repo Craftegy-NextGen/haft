@@ -12,10 +12,12 @@ func tryLock(f *os.File, write bool) (bool, error) {
 	if write {
 		mode = syscall.LOCK_EX
 	}
-	err := syscall.Flock(int(f.Fd()), mode|syscall.LOCK_NB)
+	err := syscall.Flock(int(f.Fd()), mode|syscall.LOCK_NB) // #nosec G115 -- a file descriptor fits in int
 	if err == syscall.EWOULDBLOCK || err == syscall.EAGAIN {
 		return false, nil
 	}
 	return err == nil, err
 }
-func unlock(f *os.File) error { return syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }
+func unlock(f *os.File) error {
+	return syscall.Flock(int(f.Fd()), syscall.LOCK_UN) // #nosec G115 -- a file descriptor fits in int
+}

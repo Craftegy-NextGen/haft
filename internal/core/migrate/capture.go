@@ -322,7 +322,8 @@ func readTable(ctx context.Context, tx *sql.Tx, table string, required []string,
 	for _, name := range columns {
 		order = append(order, "typeof("+quoteID(name)+")", "CAST("+quoteID(name)+" AS BLOB)")
 	}
-	rows, err := tx.QueryContext(ctx, "SELECT "+strings.Join(parts, ",")+" FROM "+quoteID(table)+" ORDER BY "+strings.Join(order, ",")+" LIMIT ?", limit)
+	// Every dynamic part is a quoteID identifier or a typeof/CAST wrapper of one, and the limit is a bound parameter.
+	rows, err := tx.QueryContext(ctx, "SELECT "+strings.Join(parts, ",")+" FROM "+quoteID(table)+" ORDER BY "+strings.Join(order, ",")+" LIMIT ?", limit) // #nosec G202 -- identifiers are quoted by quoteID
 	if err != nil {
 		return nil, count, false, err
 	}
