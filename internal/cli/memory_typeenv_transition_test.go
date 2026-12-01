@@ -289,7 +289,7 @@ func TestMemoryTypeEnvTransitionRejectsTamperedReadableReview(
 	}
 	prepared, err := sealProjectTypeEnvTransitionReview(
 		preparedResult.Candidate(),
-		typedmemorystore.SystemClock{}.Now(),
+		authorityClock.Now(),
 	)
 	if err != nil {
 		_ = ledger.Close()
@@ -363,7 +363,7 @@ func seedPriorProjectTypeEnvHead(
 	if err != nil {
 		t.Fatalf("construct seed base snapshot: %v", err)
 	}
-	clock := typedmemorystore.SystemClock{}
+	clock := authorityClock
 	initializer, err := typedmemorystore.NewSQLiteProjectGraphInitializer(
 		ledger.Database(),
 		projectmemory.NewBaseTypeEnvLoader(),
