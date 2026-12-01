@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -418,7 +419,7 @@ func assistanceBasis(record carrier.Record, view store.View) (carrier.Interpreta
 			return basis, fmt.Errorf("declared term basis is unavailable")
 		}
 		parsed := carrier.ParseTerms(raw)
-		ds := append(parsed.Diagnostics, carrier.ValidateTermRefs(record, parsed.Terms)...)
+		ds := slices.Concat(parsed.Diagnostics, carrier.ValidateTermRefs(record, parsed.Terms))
 		if carrier.HasErrors(ds) {
 			return basis, fmt.Errorf("invalid declared term basis: %v", ds)
 		}
