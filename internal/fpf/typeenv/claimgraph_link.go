@@ -10,14 +10,19 @@ import (
 )
 
 const (
-	claimGraphValueKindID = "U.ClaimGraph"
-	claimGraphSlotKindID  = "ClaimGraphSlot"
-	claimGraphOwnerID     = "C.2.1"
+	claimGraphValueKindID      = "U.ClaimGraph"
+	referenceSchemeValueKindID = "U.ReferenceScheme"
+	claimGraphSlotKindID       = "ClaimGraphSlot"
+	claimGraphOwnerID          = "C.2.1"
+	constitutionRelationName   = "EpistemeConstitutionRelation"
 )
 
 type claimGraphLinkedRepresentation struct {
 	shape LinkedDeclaration
 	codec LinkedDeclaration
+	// kinds holds the ValueKind declarations a second-edition source no longer
+	// supplies through a slot. It is empty when the source declares the slots.
+	kinds []LinkedDeclaration
 }
 
 type claimGraphSourceFragment struct {
@@ -28,9 +33,9 @@ type claimGraphSourceFragment struct {
 	reference ReferenceModeEvidence
 }
 
-func linkClaimGraphRepresentation(
+func claimGraphSourceFragments(
 	structural []StructuralDeclaration,
-) (claimGraphLinkedRepresentation, bool, error) {
+) []claimGraphSourceFragment {
 	fragments := make([]claimGraphSourceFragment, 0, 1)
 	for _, declaration := range structural {
 		switch typed := declaration.(type) {
@@ -60,8 +65,15 @@ func linkClaimGraphRepresentation(
 			}
 		}
 	}
+	return fragments
+}
+
+func linkClaimGraphRepresentation(
+	structural []StructuralDeclaration,
+) (claimGraphLinkedRepresentation, bool, error) {
+	fragments := claimGraphSourceFragments(structural)
 	if len(fragments) == 0 {
-		return claimGraphLinkedRepresentation{}, false, nil
+		return linkReceivingUseClaimGraphRepresentation(structural)
 	}
 	if len(fragments) != 1 {
 		return claimGraphLinkedRepresentation{}, false, fmt.Errorf(
@@ -73,37 +85,113 @@ func linkClaimGraphRepresentation(
 	if err := validateClaimGraphSourceFragment(fragment); err != nil {
 		return claimGraphLinkedRepresentation{}, false, err
 	}
-	units := []fpf.SourceUnit{fragment.source}
-	locations, err := sourceLocationsFromUnits(units)
+	linked, err := buildClaimGraphRepresentation(fragment.source)
 	if err != nil {
 		return claimGraphLinkedRepresentation{}, false, err
 	}
-	valueSymbol, err := kindSymbol(claimGraphValueKindID)
+	return linked, true, nil
+}
+
+// linkReceivingUseClaimGraphRepresentation serves a second-edition C.2.1, whose
+// constitution signature no longer supplies ClaimGraphSlot or
+// ReferenceSchemeSlot and leaves their ValueKinds to the receiving use. Haft is
+// that receiving use. Persisted typed-memory records encode ClaimGraph values
+// with the exact shape and codec identities below, so the compiler keeps
+// supplying that vocabulary, anchored to the constitution signature unit that
+// states the delegation. Sources without that signature supply nothing.
+func linkReceivingUseClaimGraphRepresentation(
+	structural []StructuralDeclaration,
+) (claimGraphLinkedRepresentation, bool, error) {
+	anchor, found := constitutionSignatureSource(structural)
+	if !found {
+		return claimGraphLinkedRepresentation{}, false, nil
+	}
+	linked, err := buildClaimGraphRepresentation(anchor)
 	if err != nil {
 		return claimGraphLinkedRepresentation{}, false, err
 	}
+	for _, kindID := range []string{claimGraphValueKindID, referenceSchemeValueKindID} {
+		kind, err := linkValueKindDeclaration(kindID, anchor)
+		if err != nil {
+			return claimGraphLinkedRepresentation{}, false, err
+		}
+		linked.kinds = append(linked.kinds, kind)
+	}
+	return linked, true, nil
+}
+
+func constitutionSignatureSource(
+	structural []StructuralDeclaration,
+) (fpf.SourceUnit, bool) {
+	for _, declaration := range structural {
+		signature, ok := declaration.(SymbolicRelationSignatureDeclaration)
+		if !ok {
+			continue
+		}
+		if signature.OwnerPatternID() == claimGraphOwnerID &&
+			signature.RelationName() == constitutionRelationName {
+			return signature.Source(), true
+		}
+	}
+	return fpf.SourceUnit{}, false
+}
+
+type claimGraphRefs struct {
+	shape  typedmemory.ValueShapeRef
+	codec  typedmemory.CodecRef
+	budget ClaimGraphDecodeBudget
+}
+
+func newClaimGraphRefs() (claimGraphRefs, error) {
 	shapeRef, err := newClaimGraphShapeRef()
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphRefs{}, err
 	}
 	budget := P6ClaimGraphDecodeBudget()
 	codecRef, err := newClaimGraphCodecRef(shapeRef, budget)
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphRefs{}, err
+	}
+	return claimGraphRefs{shape: shapeRef, codec: codecRef, budget: budget}, nil
+}
+
+func buildClaimGraphRepresentation(
+	source fpf.SourceUnit,
+) (claimGraphLinkedRepresentation, error) {
+	units := []fpf.SourceUnit{source}
+	locations, err := sourceLocationsFromUnits(units)
+	if err != nil {
+		return claimGraphLinkedRepresentation{}, err
+	}
+	valueSymbol, err := kindSymbol(claimGraphValueKindID)
+	if err != nil {
+		return claimGraphLinkedRepresentation{}, err
+	}
+	refs, err := newClaimGraphRefs()
+	if err != nil {
+		return claimGraphLinkedRepresentation{}, err
 	}
 	bodies, err := claimGraphDeclarationBodies(
 		valueSymbol,
-		shapeRef,
-		codecRef,
-		budget,
+		refs.shape,
+		refs.codec,
+		refs.budget,
 		locations,
 	)
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphLinkedRepresentation{}, err
 	}
-	shapeSymbol, err := typedmemory.ValueShapeSymbolRef(shapeRef.ID())
+	return linkClaimGraphDeclarations(refs, bodies, units)
+}
+
+func linkClaimGraphDeclarations(
+	refs claimGraphRefs,
+	bodies claimGraphBodies,
+	units []fpf.SourceUnit,
+) (claimGraphLinkedRepresentation, error) {
+	shapeSymbol, err := typedmemory.ValueShapeSymbolRef(refs.shape.ID())
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphLinkedRepresentation{}, err
 	}
 	shape, err := compilerDerivedLinkedDeclaration(
 		shapeSymbol,
@@ -112,11 +200,11 @@ func linkClaimGraphRepresentation(
 		units,
 	)
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphLinkedRepresentation{}, err
 	}
-	codecSymbol, err := typedmemory.CodecSymbolRef(codecRef.ID())
+	codecSymbol, err := typedmemory.CodecSymbolRef(refs.codec.ID())
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphLinkedRepresentation{}, err
 	}
 	codec, err := compilerDerivedLinkedDeclaration(
 		codecSymbol,
@@ -125,10 +213,9 @@ func linkClaimGraphRepresentation(
 		units,
 	)
 	if err != nil {
-		return claimGraphLinkedRepresentation{}, false, err
+		return claimGraphLinkedRepresentation{}, err
 	}
-	linked := claimGraphLinkedRepresentation{shape: shape, codec: codec}
-	return linked, true, nil
+	return claimGraphLinkedRepresentation{shape: shape, codec: codec}, nil
 }
 
 func validateClaimGraphSourceFragment(fragment claimGraphSourceFragment) error {
