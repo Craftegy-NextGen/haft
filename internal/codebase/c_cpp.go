@@ -98,7 +98,7 @@ func (c *CCppLang) detectFromCompileCommands(ccjPath, projectRoot string) ([]Mod
 		if err != nil || strings.HasPrefix(rel, "..") {
 			continue
 		}
-		dir := filepath.Dir(rel)
+		dir := filepath.ToSlash(filepath.Dir(rel))
 		if dir == "." {
 			dir = ""
 		}
@@ -121,6 +121,7 @@ func (c *CCppLang) detectFromCompileCommands(ccjPath, projectRoot string) ([]Mod
 			if err != nil || strings.HasPrefix(rel, "..") {
 				continue
 			}
+			rel = filepath.ToSlash(rel)
 			if rel == "." {
 				rel = ""
 			}
@@ -191,7 +192,7 @@ func (c *CCppLang) detectFromDirectoryStructure(projectRoot string) ([]Module, e
 		if err != nil {
 			return nil
 		}
-		dir := filepath.Dir(rel)
+		dir := filepath.ToSlash(filepath.Dir(rel))
 		if dir == "." {
 			dir = ""
 		}
@@ -322,7 +323,7 @@ func (c *CCppLang) resolveInclude(includePath, sourceDir, projectRoot string, in
 	candidate := filepath.Join(sourceDir, includePath)
 	candidateAbs := filepath.Join(canonicalRoot, candidate)
 	if _, err := os.Stat(candidateAbs); err == nil {
-		dir := filepath.Dir(candidate)
+		dir := filepath.ToSlash(filepath.Dir(candidate))
 		if dir == "." {
 			return ""
 		}
@@ -347,7 +348,7 @@ func (c *CCppLang) resolveInclude(includePath, sourceDir, projectRoot string, in
 		candidate := filepath.Join(relInc, includePath)
 		candidateAbs := filepath.Join(canonicalRoot, candidate)
 		if _, err := os.Stat(candidateAbs); err == nil {
-			dir := filepath.Dir(candidate)
+			dir := filepath.ToSlash(filepath.Dir(candidate))
 			if dir == "." {
 				return ""
 			}
@@ -359,7 +360,7 @@ func (c *CCppLang) resolveInclude(includePath, sourceDir, projectRoot string, in
 	candidate = includePath
 	candidateAbs = filepath.Join(canonicalRoot, candidate)
 	if _, err := os.Stat(candidateAbs); err == nil {
-		dir := filepath.Dir(candidate)
+		dir := filepath.ToSlash(filepath.Dir(candidate))
 		if dir == "." {
 			return ""
 		}

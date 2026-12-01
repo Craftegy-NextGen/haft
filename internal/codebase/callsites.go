@@ -274,6 +274,7 @@ func ExtractGoImportsFromSource(
 	if goModDir != "" {
 		modulePath = readGoModulePathFromDir(goModDir)
 		goModPrefix, _ = filepath.Rel(projectRoot, goModDir)
+		goModPrefix = filepath.ToSlash(goModPrefix)
 		if goModPrefix == "." {
 			goModPrefix = ""
 		}
