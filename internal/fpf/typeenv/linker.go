@@ -191,6 +191,11 @@ func linkStructuralDeclarations(
 		return BaseTypeEnvArtifact{}, err
 	}
 	if hasClaimGraph {
+		for _, kind := range claimGraph.kinds {
+			if err := declarations.Add(kind); err != nil {
+				return BaseTypeEnvArtifact{}, err
+			}
+		}
 		if err := declarations.Add(claimGraph.shape); err != nil {
 			return BaseTypeEnvArtifact{}, err
 		}
@@ -820,6 +825,24 @@ func linkCompleteSlot(
 	return linked, nil
 }
 
+func linkValueKindDeclaration(
+	kindID string,
+	source fpf.SourceUnit,
+) (LinkedDeclaration, error) {
+	symbol, err := kindSymbol(kindID)
+	if err != nil {
+		return LinkedDeclaration{}, err
+	}
+	body, err := newDeclarationBody([]fieldInput{
+		{name: "kind_id", value: NewTextValue(kindID)},
+		{name: "semantic_role", value: NewTextValue("value_kind")},
+	})
+	if err != nil {
+		return LinkedDeclaration{}, err
+	}
+	return sourceLinkedDeclaration(symbol, valueKindCompilerRule, body, source)
+}
+
 func linkSlotValueDeclarations(
 	fragment SlotDeclarationFragment,
 ) ([]LinkedDeclaration, error) {
@@ -827,19 +850,7 @@ func linkSlotValueDeclarations(
 	if err != nil {
 		return nil, err
 	}
-	valueBody, err := newDeclarationBody([]fieldInput{
-		{name: "kind_id", value: NewTextValue(fragment.ValueKind())},
-		{name: "semantic_role", value: NewTextValue("value_kind")},
-	})
-	if err != nil {
-		return nil, err
-	}
-	valueDeclaration, err := sourceLinkedDeclaration(
-		valueSymbol,
-		valueKindCompilerRule,
-		valueBody,
-		fragment.Source(),
-	)
+	valueDeclaration, err := linkValueKindDeclaration(fragment.ValueKind(), fragment.Source())
 	if err != nil {
 		return nil, err
 	}
