@@ -189,7 +189,13 @@ jobs:
   race-shard:
     name: Race shard ${{ matrix.shard_index }}
     if: ${{ needs.race-plan.outputs.run_race == 'true' && (github.event_name != 'workflow_dispatch' || !inputs.run_p13) }}
-    needs: [supported-target-build, race-plan]
+    # Deliberately not "needs: supported-target-build". That matrix includes a macOS
+    # build, and a macOS runner can be unavailable for the whole job timeout (the
+    # build is then cancelled without a runner). With the dependency, a pushed commit
+    # to main got no race qualification at all, and a release requires that evidence
+    # for the exact SHA. The shards run on Linux and compile what they test, and a
+    # real build failure is still reported by supported-target-build itself.
+    needs: [race-plan]
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
