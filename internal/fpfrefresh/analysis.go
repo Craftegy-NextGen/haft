@@ -1103,13 +1103,58 @@ func compareLocalPracticeCandidate(
 			err,
 		)
 	}
-	return compareLocalPracticeCandidateAgainstEnvironments(
+	assessment, deltas, diagnostics, err := compareLocalPracticeCandidateAgainstEnvironments(
 		path,
 		predecessor,
 		candidate,
 		candidateSourceRevision,
 		candidateSpecDigest,
 	)
+	if err != nil {
+		return LocalPracticeCompatibilityAssessment{}, nil, nil, err
+	}
+	linkDiagnostics, err := localPracticeLinkDiagnostics(
+		path,
+		candidateDatabasePath,
+		candidateSourceRevision,
+		candidateSpecDigest,
+	)
+	if err != nil {
+		return LocalPracticeCompatibilityAssessment{}, nil, nil, err
+	}
+	return assessment, deltas, append(diagnostics, linkDiagnostics...), nil
+}
+
+// localPracticeLinkDiagnostics runs the proof apply runs after it mutates the
+// tree, but read-only and before any mutation. A carrier that cannot follow the
+// candidate Base TypeEnv is a rejection, so apply never starts and leaves the
+// source, database, and lock untouched.
+func localPracticeLinkDiagnostics(
+	path string,
+	candidateDatabasePath string,
+	candidateSourceRevision string,
+	candidateSpecDigest string,
+) ([]Diagnostic, error) {
+	_, proofErr := planLocalPracticeRebase(
+		path,
+		candidateDatabasePath,
+		candidateSourceRevision,
+		candidateSpecDigest,
+	)
+	if proofErr == nil {
+		return nil, nil
+	}
+	diagnostic, err := NewDiagnostic(
+		DiagnosticCandidateVerificationFailed,
+		"latest Local-Practice candidate against candidate "+candidateSourceRevision+" Base TypeEnv",
+		sanitizeCandidateDiagnostic(proofErr.Error()),
+		DefaultLocalPracticeCandidateRelative,
+		"go run ./cmd/fpf-refresh check --candidate-ref "+candidateSourceRevision+" --no-fetch",
+	)
+	if err != nil {
+		return nil, err
+	}
+	return []Diagnostic{diagnostic}, nil
 }
 
 func compareLocalPracticeCandidateAgainstEnvironments(

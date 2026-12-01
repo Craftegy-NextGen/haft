@@ -191,6 +191,11 @@ func linkStructuralDeclarations(
 		return BaseTypeEnvArtifact{}, err
 	}
 	if hasClaimGraph {
+		for _, kind := range claimGraph.kinds {
+			if err := declarations.Add(kind); err != nil {
+				return BaseTypeEnvArtifact{}, err
+			}
+		}
 		if err := declarations.Add(claimGraph.shape); err != nil {
 			return BaseTypeEnvArtifact{}, err
 		}
@@ -289,64 +294,85 @@ func linkC3SourceContract(
 	return linked, gap, nil
 }
 
+type c3ContractDescriptor struct {
+	name   string
+	family structuralFamily
+	symbol func() (typedmemory.SchemaSymbolRef, error)
+}
+
+func c3SymbolBuilder[ID any](
+	raw string,
+	parse func(string) (ID, error),
+	wrap func(ID) (typedmemory.SchemaSymbolRef, error),
+) func() (typedmemory.SchemaSymbolRef, error) {
+	return func() (typedmemory.SchemaSymbolRef, error) {
+		id, err := parse(raw)
+		if err != nil {
+			return typedmemory.SchemaSymbolRef{}, err
+		}
+		return wrap(id)
+	}
+}
+
+var c3ContractDescriptors = map[C3ContractKind]c3ContractDescriptor{
+	C3SubkindRelationContract: {
+		name:   "subkind_relation",
+		family: familySubkindRelationContract,
+		symbol: c3SymbolBuilder("U.SubkindOf", typedmemory.NewSignatureID, typedmemory.RelationSymbolRef),
+	},
+	C3SubkindOrderContract: {
+		name:   "subkind_order",
+		family: familySubkindOrderContract,
+		symbol: c3SymbolBuilder("FPF.C3.SubkindOfOrder", typedmemory.NewConstraintID, typedmemory.ConstraintSymbolRef),
+	},
+	C3KindSignatureContract: {
+		name:   "kind_signature",
+		family: familyKindSignatureContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindSignature", typedmemory.NewKindSignatureSymbolID, typedmemory.KindSignatureSymbolRef),
+	},
+	C3KindClassificationJudgementContract: {
+		name:   "kind_classification_judgement",
+		family: familyKindClassificationJudgementContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindClassificationJudgement", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+	C3KindExtensionContract: {
+		name:   "kind_extension",
+		family: familyKindExtensionContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindExtension", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+	C3KindBridgeContract: {
+		name:   "kind_bridge",
+		family: familyKindBridgeContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindBridge", typedmemory.NewContextBridgeID, typedmemory.ContextBridgeSymbolRef),
+	},
+	C3RoleMaskContract: {
+		name:   "role_mask",
+		family: familyRoleMaskContract,
+		symbol: c3SymbolBuilder("FPF.C3.RoleMaskDeclaration", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+	C3KindGuardSeparationContract: {
+		name:   "kind_guard_separation",
+		family: familyKindGuardSeparationContract,
+		symbol: c3SymbolBuilder("FPF.C3.GuardSeparation", typedmemory.NewConstraintID, typedmemory.ConstraintSymbolRef),
+	},
+	C3KindUseAdaptationContract: {
+		name:   "kind_use_adaptation",
+		family: familyRoleMaskContract,
+		symbol: c3SymbolBuilder("FPF.C3.KindUseAdaptationDeclaration", typedmemory.NewShapeID, typedmemory.ValueShapeSymbolRef),
+	},
+}
+
 func c3SourceContractSymbol(
 	kind C3ContractKind,
 ) (typedmemory.SchemaSymbolRef, error) {
-	switch kind {
-	case C3SubkindRelationContract:
-		id, err := typedmemory.NewSignatureID("U.SubkindOf")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.RelationSymbolRef(id)
-	case C3SubkindOrderContract:
-		id, err := typedmemory.NewConstraintID("FPF.C3.SubkindOfOrder")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ConstraintSymbolRef(id)
-	case C3KindSignatureContract:
-		id, err := typedmemory.NewKindSignatureSymbolID("FPF.C3.KindSignature")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.KindSignatureSymbolRef(id)
-	case C3KindClassificationJudgementContract:
-		id, err := typedmemory.NewShapeID("FPF.C3.KindClassificationJudgement")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ValueShapeSymbolRef(id)
-	case C3KindExtensionContract:
-		id, err := typedmemory.NewShapeID("FPF.C3.KindExtension")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ValueShapeSymbolRef(id)
-	case C3KindBridgeContract:
-		id, err := typedmemory.NewContextBridgeID("FPF.C3.KindBridge")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ContextBridgeSymbolRef(id)
-	case C3RoleMaskContract:
-		id, err := typedmemory.NewShapeID("FPF.C3.RoleMaskDeclaration")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ValueShapeSymbolRef(id)
-	case C3KindGuardSeparationContract:
-		id, err := typedmemory.NewConstraintID("FPF.C3.GuardSeparation")
-		if err != nil {
-			return typedmemory.SchemaSymbolRef{}, err
-		}
-		return typedmemory.ConstraintSymbolRef(id)
-	default:
+	descriptor, exists := c3ContractDescriptors[kind]
+	if !exists {
 		return typedmemory.SchemaSymbolRef{}, fmt.Errorf(
 			"unknown current C.3 contract kind %d",
 			kind,
 		)
 	}
+	return descriptor.symbol()
 }
 
 func relationGroup(
@@ -799,6 +825,24 @@ func linkCompleteSlot(
 	return linked, nil
 }
 
+func linkValueKindDeclaration(
+	kindID string,
+	source fpf.SourceUnit,
+) (LinkedDeclaration, error) {
+	symbol, err := kindSymbol(kindID)
+	if err != nil {
+		return LinkedDeclaration{}, err
+	}
+	body, err := newDeclarationBody([]fieldInput{
+		{name: "kind_id", value: NewTextValue(kindID)},
+		{name: "semantic_role", value: NewTextValue("value_kind")},
+	})
+	if err != nil {
+		return LinkedDeclaration{}, err
+	}
+	return sourceLinkedDeclaration(symbol, valueKindCompilerRule, body, source)
+}
+
 func linkSlotValueDeclarations(
 	fragment SlotDeclarationFragment,
 ) ([]LinkedDeclaration, error) {
@@ -806,19 +850,7 @@ func linkSlotValueDeclarations(
 	if err != nil {
 		return nil, err
 	}
-	valueBody, err := newDeclarationBody([]fieldInput{
-		{name: "kind_id", value: NewTextValue(fragment.ValueKind())},
-		{name: "semantic_role", value: NewTextValue("value_kind")},
-	})
-	if err != nil {
-		return nil, err
-	}
-	valueDeclaration, err := sourceLinkedDeclaration(
-		valueSymbol,
-		valueKindCompilerRule,
-		valueBody,
-		fragment.Source(),
-	)
+	valueDeclaration, err := linkValueKindDeclaration(fragment.ValueKind(), fragment.Source())
 	if err != nil {
 		return nil, err
 	}

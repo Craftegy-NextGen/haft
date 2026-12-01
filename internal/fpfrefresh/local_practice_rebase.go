@@ -23,28 +23,40 @@ type LocalPracticeRebaseResult struct {
 	SourcePinCount int
 }
 
-// RebaseLocalPracticeCandidate updates only the exact FPF Base TypeEnv and
-// FPF-Spec source pins, then proves that the resulting carrier parses,
-// compiles, seals, verifies, and links against the current embedded base.
-func RebaseLocalPracticeCandidate(
+// localPracticeRebasePlan is a rebased carrier that has already passed the
+// full proof. Building it never writes, so a check can run it before apply
+// mutates anything.
+type localPracticeRebasePlan struct {
+	original []byte
+	rebased  []byte
+	baseRef  string
+	pinCount int
+}
+
+// planLocalPracticeRebase updates only the exact FPF Base TypeEnv and
+// FPF-Spec source pins in memory, then proves that the resulting carrier
+// parses, compiles, seals, verifies, and links against the base stored in
+// databasePath. It is the one place that decides whether a carrier can follow
+// a base.
+func planLocalPracticeRebase(
 	path string,
 	databasePath string,
 	sourceRevision string,
 	specDigest string,
-) (LocalPracticeRebaseResult, error) {
+) (localPracticeRebasePlan, error) {
 	base, err := loadBaseTypeEnvArtifact(databasePath)
 	if err != nil {
-		return LocalPracticeRebaseResult{}, err
+		return localPracticeRebasePlan{}, err
 	}
 	baseRef, exists := base.TypeEnvRef()
 	if !exists {
-		return LocalPracticeRebaseResult{}, fmt.Errorf(
+		return localPracticeRebasePlan{}, fmt.Errorf(
 			"current FPF Base TypeEnv has no executable reference",
 		)
 	}
 	original, err := os.ReadFile(path)
 	if err != nil {
-		return LocalPracticeRebaseResult{}, fmt.Errorf(
+		return localPracticeRebasePlan{}, fmt.Errorf(
 			"read latest Local-Practice candidate: %w",
 			err,
 		)
@@ -56,7 +68,7 @@ func RebaseLocalPracticeCandidate(
 		specDigest,
 	)
 	if err != nil {
-		return LocalPracticeRebaseResult{}, err
+		return localPracticeRebasePlan{}, err
 	}
 	if err := verifyLocalPracticeCandidateBytes(
 		rebased,
@@ -65,18 +77,38 @@ func RebaseLocalPracticeCandidate(
 		sourceRevision,
 		specDigest,
 	); err != nil {
+		return localPracticeRebasePlan{}, err
+	}
+	return localPracticeRebasePlan{
+		original: original,
+		rebased:  rebased,
+		baseRef:  baseRef.String(),
+		pinCount: pinCount,
+	}, nil
+}
+
+// RebaseLocalPracticeCandidate applies planLocalPracticeRebase to the repo
+// carrier and writes only when the bytes change.
+func RebaseLocalPracticeCandidate(
+	path string,
+	databasePath string,
+	sourceRevision string,
+	specDigest string,
+) (LocalPracticeRebaseResult, error) {
+	plan, err := planLocalPracticeRebase(path, databasePath, sourceRevision, specDigest)
+	if err != nil {
 		return LocalPracticeRebaseResult{}, err
 	}
-	changed := !bytes.Equal(original, rebased)
+	changed := !bytes.Equal(plan.original, plan.rebased)
 	if changed {
-		if err := replaceLocalPracticeCandidate(path, rebased); err != nil {
+		if err := replaceLocalPracticeCandidate(path, plan.rebased); err != nil {
 			return LocalPracticeRebaseResult{}, err
 		}
 	}
 	return LocalPracticeRebaseResult{
 		Changed:        changed,
-		BaseTypeEnvRef: baseRef.String(),
-		SourcePinCount: pinCount,
+		BaseTypeEnvRef: plan.baseRef,
+		SourcePinCount: plan.pinCount,
 	}, nil
 }
 
