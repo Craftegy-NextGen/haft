@@ -236,7 +236,7 @@ func buildView(c capture, stable bool) View {
 			}
 			continue
 		}
-		if !strings.HasSuffix(p, ".md") || p == "specs/terms.md" || !(dir == "decisions" || dir == "specs" || dir == "notes" || dir == "problems" || dir == "evidence" || dir == "options") {
+		if !strings.HasSuffix(p, ".md") || p == "specs/terms.md" || (dir != "decisions" && dir != "specs" && dir != "notes" && dir != "problems" && dir != "evidence" && dir != "options") {
 			continue
 		}
 		d := carrier.Parse(c.files[p])

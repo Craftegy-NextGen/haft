@@ -355,7 +355,7 @@ func validBuildTagsValue(value string) bool {
 			return false
 		}
 		for _, r := range tag {
-			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '.') {
+			if !isTagRune(r) {
 				return false
 			}
 		}
@@ -451,4 +451,12 @@ func decodeEvent(raw []byte) (Event, error) {
 		return e, fmt.Errorf("runner event action absent")
 	}
 	return e, nil
+}
+
+// isTagRune reports whether r may appear in an observation tag.
+func isTagRune(r rune) bool {
+	return r >= 'a' && r <= 'z' ||
+		r >= 'A' && r <= 'Z' ||
+		r >= '0' && r <= '9' ||
+		r == '_' || r == '.'
 }

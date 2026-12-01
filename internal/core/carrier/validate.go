@@ -96,7 +96,7 @@ func Validate(r Record, strict bool) []Diagnostic {
 		required("supersede_reason", r.SupersedeReason)
 	}
 	for i, s := range r.Constrains {
-		if r.Kind != "spec" && !(r.Kind == "decision" && r.Disposition == "choose_now") {
+		if r.Kind != "spec" && (r.Kind != "decision" || r.Disposition != "choose_now") {
 			bad("constraint_kind", "constrains", "Only spec and choose_now decision may constrain")
 		}
 		if err := ValidateSelector(s); err != nil {

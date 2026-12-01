@@ -166,9 +166,7 @@ func projectOnce(documents []Document, captured, snapshots map[string][]byte, in
 				mark(i, "format_regression", field, "A haft/1 spec cannot supersede haft/2 content")
 				continue
 			}
-			for _, idx := range p.ByID[ref.RecordID] {
-				parents[i] = append(parents[i], idx)
-			}
+			parents[i] = append(parents[i], p.ByID[ref.RecordID]...)
 		}
 	}
 	// Detect cycles before any active head is suppressed.
