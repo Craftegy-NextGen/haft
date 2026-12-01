@@ -136,7 +136,7 @@ func TestTypedPublicInitMigratesExactHistoricalJSONMCPAliases(
 			if err != nil {
 				t.Fatalf("stat migrated host config: %v", err)
 			}
-			if info.Mode().Perm() != 0o600 {
+			if !testpath.PermMatches(info.Mode().Perm(), 0o600) {
 				t.Fatalf(
 					"migrated host mode = %o, want 600",
 					info.Mode().Perm(),
@@ -341,7 +341,7 @@ func TestTypedPublicAirMigratesSharedHistoricalCodexAlias(
 	if err != nil {
 		t.Fatalf("stat migrated Air config: %v", err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if !testpath.PermMatches(info.Mode().Perm(), 0o600) {
 		t.Fatalf("migrated Air mode = %o, want 600", info.Mode().Perm())
 	}
 }

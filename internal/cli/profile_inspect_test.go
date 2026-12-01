@@ -15,6 +15,7 @@ import (
 
 	"github.com/m0n0x41d/haft/internal/profiledetector"
 	"github.com/m0n0x41d/haft/internal/profileonboarding"
+	"github.com/m0n0x41d/haft/internal/testpath"
 )
 
 func TestProfileInspectAndProposeCommandsAreReadOnlyPublicSurfaces(t *testing.T) {
@@ -299,7 +300,7 @@ func TestPrepareProfileReviewCandidateCreatesReadableNoClobberCarrier(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o600 {
+	if !testpath.PermMatches(info.Mode().Perm(), 0o600) {
 		t.Fatalf("review carrier mode = %o", info.Mode().Perm())
 	}
 	content, err := os.ReadFile(path)

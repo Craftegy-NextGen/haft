@@ -4,8 +4,10 @@ package testpath
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -111,4 +113,22 @@ func windowsSafeRune(r rune) rune {
 // backslashes doubled.
 func TOMLEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s)
+}
+
+// PermMatches reports whether a file's permission bits are what a test asked
+// for. Linux and macOS compare the whole set. Windows has no POSIX permission
+// bits: it reports 0666 for a writable file and 0444 for a read-only one,
+// whatever mode the file was created with, so only the writable bit can be
+// checked there. Use it for assertions such as "the file has mode 0600".
+func PermMatches(got, want fs.FileMode) bool {
+	return permMatchesFor(runtime.GOOS, got, want)
+}
+
+// permMatchesFor is PermMatches with the OS supplied, so both rules can be
+// tested on every OS.
+func permMatchesFor(goos string, got, want fs.FileMode) bool {
+	if goos == "windows" {
+		return got.Perm()&0o200 == want.Perm()&0o200
+	}
+	return got.Perm() == want.Perm()
 }

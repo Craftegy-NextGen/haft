@@ -629,7 +629,7 @@ func TestPublicProjectCoreEffectMigratesExactLegacyQuintDatabaseSeed(
 		t.Fatalf("stat migrated workflow: %v", err)
 	}
 	if string(migratedWorkflow) != string(legacyWorkflow) ||
-		migratedWorkflowInfo.Mode().Perm() != 0o640 {
+		!testpath.PermMatches(migratedWorkflowInfo.Mode().Perm(), 0o640) {
 		t.Fatalf(
 			"migrated workflow bytes=%q mode=%o",
 			migratedWorkflow,

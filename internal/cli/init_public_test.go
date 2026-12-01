@@ -819,7 +819,7 @@ func TestPublicInitProductionPreservesContentOutsideManagedMarkers(
 	if !strings.Contains(string(content), operatorContent) ||
 		!strings.Contains(string(content), "<!-- haft:start -->") ||
 		!strings.Contains(string(content), "<!-- haft:end -->") ||
-		info.Mode().Perm() != 0o640 {
+		!testpath.PermMatches(info.Mode().Perm(), 0o640) {
 		t.Fatalf(
 			"merged instructions mode=%o content=%q",
 			info.Mode().Perm(),
@@ -871,7 +871,7 @@ func TestPublicInitCodexPreservesAGENTSBytesOutsideManagedMarkers(
 	if !bytes.HasPrefix(content, operatorContent) ||
 		!bytes.Contains(content, []byte("<!-- haft:start -->")) ||
 		!bytes.Contains(content, []byte("<!-- haft:end -->")) ||
-		info.Mode().Perm() != 0o600 {
+		!testpath.PermMatches(info.Mode().Perm(), 0o600) {
 		t.Fatalf(
 			"merged AGENTS mode=%o content=%q",
 			info.Mode().Perm(),
@@ -1052,7 +1052,7 @@ func TestPublicInitCodexReplacesKnownQuintMCPAndPreservesForeignTOML(
 		!bytes.Contains(applied, []byte("[mcp_servers.haft]")) ||
 		!bytes.Contains(applied, operatorPrefix) ||
 		!bytes.Contains(applied, operatorSuffix) ||
-		info.Mode().Perm() != 0o640 {
+		!testpath.PermMatches(info.Mode().Perm(), 0o640) {
 		t.Fatalf(
 			"known Quint replacement mode=%o content:\n%s",
 			info.Mode().Perm(),
@@ -1137,7 +1137,7 @@ func TestPublicInitCodexReplacesKnownPortableHaftMCPAndPreservesForeignTOML(
 	expected = append(expected, expectedManaged...)
 	expected = append(expected, operatorSuffix...)
 	if !bytes.Equal(applied, expected) ||
-		info.Mode().Perm() != 0o640 {
+		!testpath.PermMatches(info.Mode().Perm(), 0o640) {
 		t.Fatalf(
 			"known portable Haft replacement mode=%o\n"+
 				"want bytes:\n%q\n"+
@@ -1222,7 +1222,7 @@ HAFT_PROJECT_ROOT = "."
 	if err != nil {
 		t.Fatalf("stat migrated Codex config: %v", err)
 	}
-	if !bytes.Equal(applied, expected) || info.Mode().Perm() != 0o640 {
+	if !bytes.Equal(applied, expected) || !testpath.PermMatches(info.Mode().Perm(), 0o640) {
 		t.Fatalf(
 			"published v8 Codex migration mode=%o\nwant:\n%q\ngot:\n%q",
 			info.Mode().Perm(),
