@@ -100,7 +100,7 @@ func capture(ctx context.Context, r Request) (Snapshot, error) {
 				return s, err
 			}
 			func() {
-				defer os.RemoveAll(dir)
+				defer func() { _ = os.RemoveAll(dir) }()
 				for name, b := range files {
 					if err = os.WriteFile(filepath.Join(dir, name), b, 0600); err != nil {
 						return
@@ -245,16 +245,16 @@ func readSQLite(ctx context.Context, p string, r Request, s *Snapshot) error {
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			rows.Close()
+			_ = rows.Close()
 			return err
 		}
 		tables = append(tables, name)
 	}
 	if err := rows.Err(); err != nil {
-		rows.Close()
+		_ = rows.Close()
 		return err
 	}
-	rows.Close()
+	_ = rows.Close()
 	present := map[string]bool{}
 	for _, table := range tables {
 		present[table] = true
@@ -296,13 +296,13 @@ func readTable(ctx context.Context, tx *sql.Tx, table string, required []string,
 	for columnRows.Next() {
 		var name string
 		if err := columnRows.Scan(&name); err != nil {
-			columnRows.Close()
+			_ = columnRows.Close()
 			return nil, 0, false, err
 		}
 		columns = append(columns, name)
 		available[name] = true
 	}
-	columnRows.Close()
+	_ = columnRows.Close()
 	for _, name := range required {
 		if !available[name] {
 			return nil, 0, false, fmt.Errorf("unsupported_schema: required column %s absent", name)

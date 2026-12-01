@@ -39,26 +39,26 @@ func publishInitFile(root, name string, p planned, beforePublish func(string) er
 		return err
 	}
 	temp := f.Name()
-	defer os.Remove(temp)
+	defer func() { _ = os.Remove(temp) }()
 	// CreateTemp applies the child process's umask to its private 0600 mode.
 	// Only replacements inherit the existing destination's permissions.
 	if p.exists {
 		info, statErr := os.Lstat(p.path)
 		if statErr != nil || !info.Mode().IsRegular() {
-			f.Close()
+			_ = f.Close()
 			return fmt.Errorf("host_conflict: destination changed: %s", name)
 		}
 		if err := f.Chmod(info.Mode().Perm()); err != nil {
-			f.Close()
+			_ = f.Close()
 			return err
 		}
 	}
 	if _, err := f.Write(p.after); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err := f.Sync(); err != nil {
-		f.Close()
+		_ = f.Close()
 		return err
 	}
 	if err := f.Close(); err != nil {

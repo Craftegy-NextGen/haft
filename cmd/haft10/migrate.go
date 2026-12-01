@@ -110,7 +110,7 @@ func runMigration(ctx context.Context, args []string, in io.Reader, out, log io.
 		result.Data = r
 		if err != nil {
 			result.Diagnostics = append(result.Diagnostics, carrier.Diagnostic{Code: "migration_failed", Message: err.Error(), Severity: "error"})
-			fmt.Fprintln(log, "haft10:", err)
+			_, _ = fmt.Fprintln(log, "haft10:", err)
 			emit(out, result, log)
 			return 1
 		}
