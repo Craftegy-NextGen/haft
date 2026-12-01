@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -943,7 +942,7 @@ func commandsForShard(
 		})
 	}
 	for _, packageID := range splitPackages {
-		pattern, err := exactTopLevelPattern(splitTests[packageID])
+		pattern, err := racequalification.ExactTopLevelPattern(splitTests[packageID])
 		if err != nil {
 			return nil, fmt.Errorf(
 				"build split command for %q: %w",
@@ -992,24 +991,6 @@ func goTestArgv(
 		argv = append(argv, "-run", runPattern)
 	}
 	return append(argv, packageID.String())
-}
-
-func exactTopLevelPattern(
-	tests []racequalification.TopLevelTestID,
-) (string, error) {
-	if len(tests) == 0 {
-		return "", fmt.Errorf("at least one top-level test is required")
-	}
-	names := make([]string, len(tests))
-	for index, testID := range tests {
-		validated, err := racequalification.NewTopLevelTestID(testID.String())
-		if err != nil {
-			return "", err
-		}
-		names[index] = regexp.QuoteMeta(validated.String())
-	}
-	slices.Sort(names)
-	return "^(?:" + strings.Join(names, "|") + ")$", nil
 }
 
 func classifyProcessResult(

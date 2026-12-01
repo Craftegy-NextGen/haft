@@ -184,32 +184,6 @@ func TestAllModeWritesFailClosedAggregate(t *testing.T) {
 	}
 }
 
-func TestExactTopLevelPatternEscapesEveryNameAsRegexLiteral(t *testing.T) {
-	t.Parallel()
-
-	first, err := racequalification.NewTopLevelTestID("TestA+B")
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := racequalification.NewTopLevelTestID("ExampleDot.Name")
-	if err != nil {
-		t.Fatal(err)
-	}
-	third, err := racequalification.NewTopLevelTestID("FuzzRoundTrip")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pattern, err := exactTopLevelPattern(
-		[]racequalification.TopLevelTestID{first, second, third},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pattern != `^(?:ExampleDot\.Name|FuzzRoundTrip|TestA\+B)$` {
-		t.Fatalf("pattern = %q", pattern)
-	}
-}
-
 func TestCommandsForShardPreserveRaceCountTimeoutAndSoleSkip(t *testing.T) {
 	t.Parallel()
 

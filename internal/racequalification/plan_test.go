@@ -795,3 +795,29 @@ func plansEqual(left, right Plan) bool {
 	}
 	return bytes.Equal(leftJSON, rightJSON)
 }
+
+func TestExactTopLevelPatternEscapesEveryNameAsRegexLiteral(t *testing.T) {
+	t.Parallel()
+
+	first, err := NewTopLevelTestID("TestA+B")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := NewTopLevelTestID("ExampleDot.Name")
+	if err != nil {
+		t.Fatal(err)
+	}
+	third, err := NewTopLevelTestID("FuzzRoundTrip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pattern, err := ExactTopLevelPattern(
+		[]TopLevelTestID{first, second, third},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pattern != `^(?:ExampleDot\.Name|FuzzRoundTrip|TestA\+B)$` {
+		t.Fatalf("pattern = %q", pattern)
+	}
+}

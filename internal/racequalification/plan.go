@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -585,4 +586,24 @@ func digestPlan(plan Plan) (PlanDigest, error) {
 	}
 	digest := sha256.Sum256(encoded)
 	return PlanDigest("sha256:" + hex.EncodeToString(digest[:])), nil
+}
+
+// ExactTopLevelPattern returns a `go test -run` pattern that selects exactly the
+// given top-level tests and nothing else, with every subtest of each parent.
+func ExactTopLevelPattern(
+	tests []TopLevelTestID,
+) (string, error) {
+	if len(tests) == 0 {
+		return "", fmt.Errorf("at least one top-level test is required")
+	}
+	names := make([]string, len(tests))
+	for index, testID := range tests {
+		validated, err := NewTopLevelTestID(testID.String())
+		if err != nil {
+			return "", err
+		}
+		names[index] = regexp.QuoteMeta(validated.String())
+	}
+	slices.Sort(names)
+	return "^(?:" + strings.Join(names, "|") + ")$", nil
 }
