@@ -20,6 +20,19 @@ const (
 func foreignIdentities(t *testing.T, commits ...string) string {
 	t.Helper()
 
+	return runIdentityFilter(t, "identity", commits...)
+}
+
+// attributionLines runs the same filter over commit message lines and returns the lines that may not appear.
+func attributionLines(t *testing.T, lines ...string) string {
+	t.Helper()
+
+	return runIdentityFilter(t, "message", lines...)
+}
+
+func runIdentityFilter(t *testing.T, mode string, commits ...string) string {
+	t.Helper()
+
 	if _, err := exec.LookPath("awk"); err != nil {
 		t.Skip("awk is unavailable")
 	}
@@ -28,7 +41,7 @@ func foreignIdentities(t *testing.T, commits ...string) string {
 		t.Fatal(err)
 	}
 	script := filepath.Join(truthRepoRoot(t), "scripts", "ci", "foreign-identities.awk")
-	output, err := exec.Command("awk", "-f", script, input).CombinedOutput()
+	output, err := exec.Command("awk", "-v", "mode="+mode, "-f", script, input).CombinedOutput()
 	if err != nil {
 		t.Fatalf("awk: %v\n%s", err, output)
 	}
@@ -88,5 +101,38 @@ func TestHygieneUsesTheIdentityFilter(t *testing.T) {
 	workflow := readTruthRepoFile(t, ".github/workflows/cross-platform.yml")
 	if !strings.Contains(workflow, "scripts/ci/foreign-identities.awk") {
 		t.Fatal("cross-platform.yml does not use the identity filter")
+	}
+}
+
+func TestAttributionAcceptsACoAuthorTrailerNamingAnAllowedAccount(t *testing.T) {
+	t.Parallel()
+
+	// The web UI adds these trailers when it squashes a pull request.
+	got := attributionLines(t,
+		"Co-authored-by: sashml <"+sashml+">",
+		"co-authored-by: Sash <"+sashmlWebID+">",
+		"Co-authored-by: crafteng <"+crafteng+">",
+		"an ordinary line",
+	)
+	if got != "" {
+		t.Fatalf("attribution = %q, want none", got)
+	}
+}
+
+func TestAttributionRejectsAForeignCoAuthor(t *testing.T) {
+	t.Parallel()
+
+	line := "Co-authored-by: Claude <noreply@anthropic.com>"
+	if got := attributionLines(t, line); got != line+"\n" {
+		t.Fatalf("attribution = %q", got)
+	}
+}
+
+func TestAttributionRejectsAGeneratedWithLineAnywhere(t *testing.T) {
+	t.Parallel()
+
+	line := "Generated with a tool, by " + sashml
+	if got := attributionLines(t, line); got != line+"\n" {
+		t.Fatalf("attribution = %q", got)
 	}
 }

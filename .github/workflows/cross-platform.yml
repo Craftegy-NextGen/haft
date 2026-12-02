@@ -64,9 +64,8 @@ jobs:
           range="origin/main..$HEAD_SHA"
           bad=$(git log --format='%ae %ce' "$range" | awk -f scripts/ci/foreign-identities.awk | sort -u)
           if [ -n "$bad" ]; then echo "foreign identity: $bad" >&2; exit 1; fi
-          if git log --format=%B "$range" | grep -inE '^co-authored-by:|generated with'; then
-            echo "attribution line found" >&2; exit 1
-          fi
+          bad=$(git log --format=%B "$range" | awk -v mode=message -f scripts/ci/foreign-identities.awk)
+          if [ -n "$bad" ]; then echo "attribution line found: $bad" >&2; exit 1; fi
       - name: Changed files are LF; no binaries, no blob over 1 MiB, no exe tracked
         env:
           # Generated carriers: tracked upstream as binary and over 1 MiB, rebuilt by cmd/fpf-refresh, never edited by hand.
