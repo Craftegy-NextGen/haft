@@ -7,7 +7,7 @@
 # author. The bot is never an allowed author.
 #
 # mode=message: reads commit message lines and prints each attribution line that may not appear: any
-# "Generated with" line, and a Co-authored-by trailer unless it names an allowed account (the web UI
+# line that starts with "Generated with" (optionally after an emoji; prose that mentions the words is fine), and a Co-authored-by trailer unless it names an allowed account (the web UI
 # adds such trailers when it squashes a pull request).
 BEGIN {
   allowed["sashml@users.noreply.github.com"] = 1
@@ -16,7 +16,7 @@ BEGIN {
 }
 mode == "message" {
   lower = tolower($0)
-  if (lower ~ /generated with/) {
+  if (lower ~ /^[^[:alpha:]'"]*generated with/) {
     print $0
   } else if (lower ~ /^co-authored-by:/) {
     address = lower

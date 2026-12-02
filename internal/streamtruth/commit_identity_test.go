@@ -128,10 +128,31 @@ func TestAttributionRejectsAForeignCoAuthor(t *testing.T) {
 	}
 }
 
-func TestAttributionRejectsAGeneratedWithLineAnywhere(t *testing.T) {
+func TestAttributionRejectsALineThatStartsWithGeneratedWith(t *testing.T) {
 	t.Parallel()
 
 	line := "Generated with a tool, by " + sashml
+	if got := attributionLines(t, line); got != line+"\n" {
+		t.Fatalf("attribution = %q", got)
+	}
+}
+
+func TestAttributionAcceptsProseThatOnlyMentionsTheWords(t *testing.T) {
+	t.Parallel()
+
+	got := attributionLines(t,
+		"rejects a 'Generated with' line in mode=message",
+		"the filter still rejects Generated with lines",
+	)
+	if got != "" {
+		t.Fatalf("attribution = %q, want none", got)
+	}
+}
+
+func TestAttributionRejectsAGeneratedWithLineAfterAnEmoji(t *testing.T) {
+	t.Parallel()
+
+	line := "\U0001F916 Generated with [a tool](https://example.com)"
 	if got := attributionLines(t, line); got != line+"\n" {
 		t.Fatalf("attribution = %q", got)
 	}
