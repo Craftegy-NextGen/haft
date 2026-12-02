@@ -18,7 +18,7 @@ statement_type: definition
 claim_layer: object
 owner: human
 status: active
-valid_until: 2026-10-31
+valid_until: 2027-03-31
 depends_on: []
 target_refs:
   - TS.role.001

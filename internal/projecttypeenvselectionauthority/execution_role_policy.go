@@ -32,7 +32,6 @@ const (
 	executionAssignmentProvenanceRefPrefix = "role-assignment-provenance:project-typeenv-head-selection:"
 
 	executionRolePolicyEditionV1 = "policy-edition:project-typeenv-head-selection-execution-role/v1"
-	currentExecutionRolePolicy   = executionRolePolicyEditionV1
 	executionRoleHolderSystem    = "system:haft-software-system"
 	executionRole                = "role:project-governance-substrate"
 
@@ -300,14 +299,6 @@ func executionRolePolicyEditionV1Record() executionRolePolicyEditionRecord {
 				ValidUntil:         executionRoleTSValidUntil,
 			},
 		},
-	}
-}
-
-// executionRolePolicyEditionRecords is the closed registry of editions. It decodes every
-// listed edition; currentExecutionRolePolicy selects the one new writes use.
-func executionRolePolicyEditionRecords() []executionRolePolicyEditionRecord {
-	return []executionRolePolicyEditionRecord{
-		executionRolePolicyEditionV1Record(),
 	}
 }
 
