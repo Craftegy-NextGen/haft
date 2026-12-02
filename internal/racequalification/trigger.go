@@ -9,6 +9,33 @@ const (
 	// CurrentShardCount is the number of shards the race qualification is split
 	// into. The workflow reads it from the trigger command so the shard matrix
 	// and the aggregation can never disagree.
+	//
+	// Why 12. The commit that introduced the number (84157cfc) records no
+	// reason, so the number was not derived from a measurement. It is kept
+	// because the measurement below does not argue for a different one.
+	//
+	// Measured on the push to main that ran every shard green (workflow run
+	// 46867615482, 2026-12-02, shard job minutes): 35, 41, 42, 44, 45, 45, 46,
+	// 49, 50, 57, 70, 76. Total 600, mean 50, heaviest 76. The run's wall clock
+	// is the heaviest shard, so it is 1.5 times the mean: the partition is
+	// unbalanced, and the two heaviest shards (70 and 76) decide the wait.
+	//
+	// What follows from that:
+	//   - Fewer shards do not lower cost: the total stays near 600 runner
+	//     minutes, and the heaviest shard grows. Perfectly balanced 6 shards
+	//     would run 100 minutes each, and at the observed 1.5 imbalance about
+	//     150, close to the 180 minute job limit in ci.yml (an inference from
+	//     the numbers above, not a measured run).
+	//   - More shards lower wall clock only if the heaviest shard shrinks. A
+	//     shard cannot be shorter than its longest top-level test, because the
+	//     partition splits packages by top-level test and no further.
+	//   - The cost that matters is how often the matrix runs, not how many
+	//     shards it has. That is the trigger policy below: main always, a pull
+	//     request only with the run-race label.
+	//
+	// Not measured: per-shard fixed cost (checkout, build, cache restore) and
+	// the length of the longest single test. Re-measure before changing the
+	// number, and look at the balance of the heaviest shards first.
 	CurrentShardCount = 12
 
 	// RunRaceLabel opts a pull request into the full race qualification.
