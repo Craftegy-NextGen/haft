@@ -202,7 +202,7 @@ statement_type: definition
 claim_layer: object
 owner: human
 status: active
-valid_until: 2026-09-18
+valid_until: 2027-03-31
 depends_on:
   - TS.environment.001
 supersedes: []

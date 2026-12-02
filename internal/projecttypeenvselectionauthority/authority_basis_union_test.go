@@ -37,14 +37,17 @@ func TestExecutionRolePolicyAndAssignmentSupportAreSourceExact(t *testing.T) {
 		executionRoleAssignmentPattern,
 		executionRoleFPFRevision,
 		executionRoleFPFSpecDigest,
-		executionRoleSSSectionRef,
-		executionRoleSSSectionDigest,
-		executionRoleTSSectionRef,
-		executionRoleTSSectionDigest,
 		executionRoleContractPayloadV1,
 	} {
 		if !bytes.Contains(policy.CanonicalJSON(), []byte(required)) {
 			t.Fatalf("execution RolePolicy omitted source coordinate %q", required)
+		}
+	}
+	for _, pin := range currentExecutionRoleEditionPins(t) {
+		for _, required := range []string{pin.SectionRef, pin.SectionDigest} {
+			if !bytes.Contains(policy.CanonicalJSON(), []byte(required)) {
+				t.Fatalf("execution RolePolicy omitted its current pin %q", required)
+			}
 		}
 	}
 
@@ -172,7 +175,7 @@ func TestExecutionRolePolicyAndAssignmentSupportAreSourceExact(t *testing.T) {
 	}
 	staleEdition := bytes.Replace(
 		subject.CanonicalJSON(),
-		[]byte(`"assignment_policy_edition_ref":"`+executionRolePolicyEditionV1+`"`),
+		[]byte(`"assignment_policy_edition_ref":"`+currentExecutionRolePolicy+`"`),
 		[]byte(`"assignment_policy_edition_ref":"policy-edition:project-typeenv-head-selection-execution-role/v0"`),
 		1,
 	)
@@ -883,4 +886,17 @@ func testConfigAuthorityBasis(
 		t.Fatalf("SealProjectTypeEnvHeadSelectionConfigAuthorityBasis: %v", err)
 	}
 	return basis
+}
+
+// currentExecutionRoleEditionPins returns the source pins of the edition new writes use.
+func currentExecutionRoleEditionPins(t *testing.T) []executionRolePolicySourcePin {
+	t.Helper()
+
+	for _, record := range executionRolePolicyEditionRecords() {
+		if record.edition == currentExecutionRolePolicy {
+			return record.sourcePins
+		}
+	}
+	t.Fatalf("current edition %q is not in the registry", currentExecutionRolePolicy)
+	return nil
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/m0n0x41d/haft/internal/projectmemory/portfoliocomparisonadapter"
 	"github.com/m0n0x41d/haft/internal/projectmemory/recordatconcern"
 	"github.com/m0n0x41d/haft/internal/projectmemory/solutionportfolioadapter"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/sqlitetransaction"
 	"github.com/m0n0x41d/haft/internal/typedmemory"
@@ -51,7 +52,7 @@ func TestProductionPortfolioAndComparisonPreserveOptionsWithoutSelectingWinner(
 		)
 	mustProductionNoteNoError(t, err)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 18, 10, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 18, 10, 0, 0, 0, time.UTC)),
 	}
 	contextRef, err := typedmemory.NewBoundedContextRef("haft-project")
 	mustProductionNoteNoError(t, err)
@@ -599,7 +600,7 @@ func productionDecisionChoiceDraft(
 	)
 	mustProductionNoteNoError(t, err)
 	gamma, err := typedmemory.NewGammaPoint(
-		time.Date(2026, 7, 18, 10, 10, 0, 0, time.UTC),
+		authoritytest.WindowTime(t, time.Date(2026, 7, 18, 10, 10, 0, 0, time.UTC)),
 	)
 	mustProductionNoteNoError(t, err)
 	contextSlice, err := typedmemory.NewContextSlice(
@@ -877,7 +878,7 @@ func productionPortfolioRecordInput(
 	exactGraph, err := recordatconcern.NewExactClaimGraph(graph)
 	mustProductionNoteNoError(t, err)
 	gamma, err := typedmemory.NewGammaPoint(
-		time.Date(2026, 7, 18, 10, 5, 0, 0, time.UTC),
+		authoritytest.WindowTime(t, time.Date(2026, 7, 18, 10, 5, 0, 0, time.UTC)),
 	)
 	mustProductionNoteNoError(t, err)
 	slice, err := typedmemory.NewContextSlice(

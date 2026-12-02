@@ -29,8 +29,14 @@ func authorityTestEpoch() (time.Time, error) {
 	if err != nil {
 		return time.Time{}, err
 	}
-	return policy.SourceValidity().From().Add(time.Hour), nil
+	return policy.SourceValidity().From().Add(time.Hour + authorityTestEpochFraction), nil
 }
+
+// authorityTestEpochFraction keeps every instant the clock returns off a whole second. The schema
+// stores times in a canonical shape with a fractional second, and the clock's first reading is the
+// epoch itself, so an epoch on a whole second (a policy captured at 08:37:20Z) fails the first flow
+// that reads it. 123456 microseconds plus whole milliseconds never lands on a whole second.
+const authorityTestEpochFraction = 123456 * time.Microsecond
 
 // steppedClock returns a start time and then one millisecond more at every
 // reading, so a reading is always strictly later than the previous one. Some
@@ -113,5 +119,18 @@ func TestAuthorityTestEpochLetsTheReviewWindowFitThePolicy(t *testing.T) {
 	}
 	if err := policy.VerifyCurrentForNewWrite(window); err != nil {
 		t.Fatalf("review window starting at the test epoch is refused: %v", err)
+	}
+}
+
+func TestAuthorityTestEpochIsNeverOnAWholeSecond(t *testing.T) {
+	epoch, err := authorityTestEpoch()
+	if err != nil {
+		t.Fatalf("test epoch: %v", err)
+	}
+	clock := newSteppedClock(epoch)
+	for reading := 0; reading < 5000; reading++ {
+		if now := clock.Now(); now.Nanosecond() == 0 {
+			t.Fatalf("reading %d is on a whole second (%s), which the schema's canonical time shape rejects", reading, now)
+		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/m0n0x41d/haft/internal/projectmemory"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/typedmemory"
 	"github.com/m0n0x41d/haft/internal/typedmemorystore"
@@ -38,7 +39,7 @@ func TestProductionExactWireAdmissionAppliesAndReplays(
 	mustProductionNoteNoError(t, err)
 	source := newGenesisE2ECurrentProjectBasisSource(t, loader)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 18, 9, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 18, 9, 0, 0, 0, time.UTC)),
 	}
 	adapter := newProductionNoteCommitAdapter(
 		t,
