@@ -12,6 +12,7 @@ import (
 	"github.com/m0n0x41d/haft/internal/projectmemory/carrierfamily"
 	"github.com/m0n0x41d/haft/internal/projectmemory/evidenceworkadapter"
 	"github.com/m0n0x41d/haft/internal/projectmemory/recordcarrier"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/sqlitetransaction"
 	"github.com/m0n0x41d/haft/internal/typedmemory"
@@ -46,7 +47,7 @@ func TestProductionEvidenceWorkAdapterAdmitsClaimBoundLocalRelations(
 		)
 	mustProductionNoteNoError(t, err)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 18, 14, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 18, 14, 0, 0, 0, time.UTC)),
 	}
 	contextRef, err := typedmemory.NewBoundedContextRef("haft-project")
 	mustProductionNoteNoError(t, err)

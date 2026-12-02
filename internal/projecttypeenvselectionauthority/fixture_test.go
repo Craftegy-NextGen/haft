@@ -60,7 +60,12 @@ func buildAuthorityFixture(t *testing.T) authorityFixture {
 	stage, request := buildStageAndRequest(t, "selection-key-a")
 	contextRef := mustAuthorityValue(t, authority.NewBoundedContextRef, "bounded-context:project-typeenv-head-selection")
 	description := mustDescriptionRef(t, "claim:project-typeenv-head-selection:a")
-	baseTime := time.Date(2026, 7, 17, 6, 0, 0, 0, time.UTC)
+	// A point inside the window new assignments must fit, read from the policy instead of copied.
+	currentPolicy, err := CurrentProjectTypeEnvHeadSelectionExecutionRolePolicy()
+	if err != nil {
+		t.Fatalf("CurrentProjectTypeEnvHeadSelectionExecutionRolePolicy: %v", err)
+	}
+	baseTime := currentPolicy.SourceValidity().From().Add(time.Hour)
 	validity, err := authority.NewTimeWindow(baseTime, baseTime.Add(2*time.Hour))
 	if err != nil {
 		t.Fatalf("NewTimeWindow(validity): %v", err)

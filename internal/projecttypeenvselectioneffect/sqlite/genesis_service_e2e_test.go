@@ -25,6 +25,7 @@ import (
 	"github.com/m0n0x41d/haft/internal/projecttypeenvruntime"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselection"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionreadset"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvstage"
@@ -305,7 +306,7 @@ func TestGenesisSelectionFeedsProjectCurrentValidationAdmissionAndReplay(
 	contextRef := contexts[0].Ref()
 	source := newGenesisE2ECurrentProjectBasisSource(t, loader)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 17, 10, 15, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 17, 10, 15, 0, 0, time.UTC)),
 	}
 	adapter, err := typedmemorystore.NewProjectExecutableGenericSQLiteAdapterBuilder(
 		fixture.database,
@@ -433,7 +434,7 @@ func newGenesisE2EFixture(t *testing.T) genesisE2EFixture {
 		t.Fatalf("PutArtifactClosure(): %v", err)
 	}
 	clock := genesisE2EClock{
-		value: time.Date(2026, 7, 17, 9, 30, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 17, 9, 30, 0, 0, time.UTC)),
 	}
 	initializeGenesisE2EProjectGraph(
 		t,

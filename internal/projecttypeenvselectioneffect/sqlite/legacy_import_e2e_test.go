@@ -14,6 +14,7 @@ import (
 	"github.com/m0n0x41d/haft/internal/projectmemory/legacydualread"
 	"github.com/m0n0x41d/haft/internal/projectmemory/legacyimport"
 	"github.com/m0n0x41d/haft/internal/projectmemory/legacyimporteffect"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/typedmemory"
 	"github.com/m0n0x41d/haft/internal/typedmemorystore"
@@ -224,7 +225,7 @@ func newLegacyImportAdmissionRuntime(
 	}
 	source := newGenesisE2ECurrentProjectBasisSource(t, loader)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 19, 0, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 19, 0, 0, 0, 0, time.UTC)),
 	}
 	adapter, err := typedmemorystore.NewProjectExecutableGenericSQLiteAdapterBuilder(
 		fixture.database,

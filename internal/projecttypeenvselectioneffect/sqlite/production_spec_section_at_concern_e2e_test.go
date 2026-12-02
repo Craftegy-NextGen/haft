@@ -8,6 +8,7 @@ import (
 	"github.com/m0n0x41d/haft/internal/projectmemory"
 	"github.com/m0n0x41d/haft/internal/projectmemory/recordcarrier"
 	"github.com/m0n0x41d/haft/internal/projectmemory/specsectionadapter"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/sqlitetransaction"
 	"github.com/m0n0x41d/haft/internal/typedmemory"
@@ -39,7 +40,7 @@ func TestProductionSpecSectionAdapterPreservesSpecializedRecordWithoutLifecycleE
 		)
 	mustProductionNoteNoError(t, err)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 18, 12, 0, 0, 0, time.UTC)),
 	}
 	contextRef, err := typedmemory.NewBoundedContextRef("haft-project")
 	mustProductionNoteNoError(t, err)

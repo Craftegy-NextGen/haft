@@ -7,6 +7,7 @@ import (
 
 	"github.com/m0n0x41d/haft/internal/projectmemory"
 	"github.com/m0n0x41d/haft/internal/projectmemory/problemcardadapter"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/sqlitetransaction"
 	"github.com/m0n0x41d/haft/internal/typedmemory"
@@ -42,7 +43,7 @@ func TestProductionProblemCardAtConcernAdmitsAndRereadsExactTypedMemory(
 	)
 	mustProductionNoteNoError(t, err)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 18, 9, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 18, 9, 0, 0, 0, time.UTC)),
 	}
 	baseAdapter := newProductionNoteCommitAdapter(
 		t,

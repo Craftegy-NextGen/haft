@@ -22,6 +22,7 @@ import (
 	"github.com/m0n0x41d/haft/internal/projecttypeenvruntime"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselection"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority"
+	"github.com/m0n0x41d/haft/internal/projecttypeenvselectionauthority/authoritytest"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvselectioneffect"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvstage"
 	"github.com/m0n0x41d/haft/internal/projecttypeenvstore"
@@ -77,7 +78,7 @@ func TestProductionNoteAtConcernAdmitsReplaysAndRereadsExactTypedMemory(
 	)
 	mustProductionNoteNoError(t, err)
 	clock := &genesisE2EClock{
-		value: time.Date(2026, 7, 17, 13, 0, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 17, 13, 0, 0, 0, time.UTC)),
 	}
 	baseAdapter := newProductionNoteCommitAdapter(
 		t,
@@ -305,7 +306,7 @@ func newProductionNoteSelectedFixture(t *testing.T) genesisE2EFixture {
 		t.Fatal("production Note B has no executable TypeEnv reference")
 	}
 	clock := genesisE2EClock{
-		value: time.Date(2026, 7, 17, 12, 30, 0, 0, time.UTC),
+		value: authoritytest.WindowTime(t, time.Date(2026, 7, 17, 12, 30, 0, 0, time.UTC)),
 	}
 	seedGenesisE2EBaseSnapshot(
 		t,
@@ -539,7 +540,7 @@ func productionNoteDraft(
 	exactGraph, err := noteadapter.NewExactClaimGraph(graph)
 	mustProductionNoteNoError(t, err)
 	gamma, err := typedmemory.NewGammaPoint(
-		time.Date(2026, 7, 17, 13, 5, 0, 0, time.UTC),
+		authoritytest.WindowTime(t, time.Date(2026, 7, 17, 13, 5, 0, 0, time.UTC)),
 	)
 	mustProductionNoteNoError(t, err)
 	contextSlice, err := typedmemory.NewContextSlice(typedmemory.ContextSliceInput{
@@ -736,7 +737,7 @@ func TestProductionProjectEntityMemberOfUsesPersistedC32Prerequisites(
 	contextRef, err := typedmemory.NewBoundedContextRef("haft-project")
 	mustProductionNoteNoError(t, err)
 	gamma, err := typedmemory.NewGammaPoint(
-		time.Date(2026, 7, 17, 12, 0, 0, 0, time.UTC),
+		authoritytest.WindowTime(t, time.Date(2026, 7, 17, 12, 0, 0, 0, time.UTC)),
 	)
 	mustProductionNoteNoError(t, err)
 	contextSlice, err := typedmemory.NewContextSlice(typedmemory.ContextSliceInput{
@@ -863,7 +864,7 @@ func TestProductionProjectEntityMemberOfUsesProspectiveVisibilityCertificate(
 	contextRef, err := typedmemory.NewBoundedContextRef("haft-project")
 	mustProductionNoteNoError(t, err)
 	gamma, err := typedmemory.NewGammaPoint(
-		time.Date(2026, 7, 17, 12, 5, 0, 0, time.UTC),
+		authoritytest.WindowTime(t, time.Date(2026, 7, 17, 12, 5, 0, 0, time.UTC)),
 	)
 	mustProductionNoteNoError(t, err)
 	contextSlice, err := typedmemory.NewContextSlice(typedmemory.ContextSliceInput{
