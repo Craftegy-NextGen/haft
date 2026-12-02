@@ -83,7 +83,7 @@ func TestT01AREffectHintsAndDisposableIO(t *testing.T) {
 		{legacyClient, "haft"},
 	} {
 		result := profile.client.mustCall(t, profile.tool, app.Request{Format: delivery.Format, Operation: "fpf", Action: "status"})
-		if result.Kind != "available" || result.Delivery.Catalog != nil || !strings.Contains(result.Delivery.NoNext, "Transient continuation unavailable") {
+		if result.Kind != "available" || result.Delivery.Catalog != nil || !strings.Contains(result.Delivery.NoNext, "transient cache publication failed") {
 			t.Fatalf("%s hid read-only-root delivery failure: %+v", profile.tool, result)
 		}
 	}

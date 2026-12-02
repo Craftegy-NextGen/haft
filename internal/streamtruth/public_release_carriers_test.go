@@ -444,6 +444,22 @@ func runCandidateValidation(
 	return string(output), err
 }
 
+func TestTestAndBuildRunsTheShardedContourAndStillWritesCoverage(t *testing.T) {
+	workflow := readTruthRepoFile(t, ".github/workflows/ci.yml")
+	for _, required := range []string{
+		"go run ./cmd/test-shard",
+		"--coverprofile coverage.out",
+		"files: coverage.out",
+	} {
+		if !strings.Contains(workflow, required) {
+			t.Fatalf("ci.yml omits %q", required)
+		}
+	}
+	if strings.Contains(workflow, "-coverprofile=coverage.out") {
+		t.Fatal("ci.yml again collects coverage with one go test call; internal/cli is a 25 minute serial chain there")
+	}
+}
+
 func TestNoMacLabelDropsOnlyTheMacOSLegs(t *testing.T) {
 	for _, file := range []string{
 		".github/workflows/ci.yml",

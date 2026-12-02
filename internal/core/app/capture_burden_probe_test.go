@@ -183,7 +183,10 @@ func TestCaptureControlledBurdenComparison(t *testing.T) {
 	after := &burdenProbe{t: t, s: afterService}
 	afterQuery.Action = "capture"
 	afterQuery.RequestID = "capture-burden"
-	afterQuery.Capture = &CaptureOptions{TimeoutMillis: 30000, MaxOutputBytes: 1 << 20}
+	// A ceiling, not an expectation: a fresh runner with a cold Go build cache compiles the standard
+	// library under the runner's pinned environment, which took longer than 30 s on the Windows CI job
+	// (environment_failure: timeout).
+	afterQuery.Capture = &CaptureOptions{TimeoutMillis: captureMaxTimeoutMillis, MaxOutputBytes: 1 << 20}
 	captured := after.call(afterQuery)
 	if captured.Kind != check.Passed || object(captured.Data)["current_basis"] != "same" {
 		t.Fatalf("bounded capture did not establish current pass: %+v", captured)

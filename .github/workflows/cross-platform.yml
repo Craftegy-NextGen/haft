@@ -1,7 +1,8 @@
 # Fork-only cross-platform verification: the Windows port builds and is tested, and Linux and macOS behave as at
 # the base commit. Not part of any upstream proposal.
 #
-# Runs only when something is proposed for main, and on demand, so a merge is judged by:
+# Runs only when a pull request is proposed (to any base branch, so a stacked pull request is checked against the
+# one below it), and on demand, so a merge is judged by:
 #   required: hygiene, windows-build, windows-lint, unix-compare (Linux and macOS behave as at the base commit)
 #   informational: windows-test (set the repository variable HAFT_WINDOWS_TESTS_REQUIRED to true to require it)
 #
@@ -17,7 +18,8 @@ name: Cross-platform
 
 on:
   pull_request:
-    branches: [main]
+    # Any base branch: a stacked pull request is based on the previous one's branch and would get no checks otherwise.
+    branches: ['**']
     # labeled and unlabeled let adding or removing quick-ci start a run that honours it.
     types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
@@ -56,17 +58,14 @@ jobs:
           cache-dependency-path: go.sum
       - name: Commits are by sashml or crafteng, without attribution lines
         run: |
-          # Only the commits this branch adds to main are checked. BASE_SHA is the pre-port upstream commit, and the
-          # range from it now contains the squash commit of the Windows port: the GitHub web UI commits a squash as
-          # noreply@github.com, with the id-prefixed author address and a Co-authored-by trailer.
+          # Only the commits this branch adds to main are checked. A squash made in the GitHub web UI or by the
+          # merge API is committed as noreply@github.com with the account as author; the filter accepts that
+          # pair, and a stacked pull request carries such a squash of the pull request below it.
           range="origin/main..$HEAD_SHA"
-          bad=$(git log --format='%ae%n%ce' "$range" | sort -u |
-            grep -vxF -e 'sashml@users.noreply.github.com' \
-                      -e '317125206+crafteng@users.noreply.github.com' || true)
+          bad=$(git log --format='%ae %ce' "$range" | awk -f scripts/ci/foreign-identities.awk | sort -u)
           if [ -n "$bad" ]; then echo "foreign identity: $bad" >&2; exit 1; fi
-          if git log --format=%B "$range" | grep -inE '^co-authored-by:|generated with'; then
-            echo "attribution line found" >&2; exit 1
-          fi
+          bad=$(git log --format=%B "$range" | awk -v mode=message -f scripts/ci/foreign-identities.awk)
+          if [ -n "$bad" ]; then echo "attribution line found: $bad" >&2; exit 1; fi
       - name: Changed files are LF; no binaries, no blob over 1 MiB, no exe tracked
         env:
           # Generated carriers: tracked upstream as binary and over 1 MiB, rebuilt by cmd/fpf-refresh, never edited by hand.
@@ -318,6 +317,10 @@ jobs:
       # Operating systems whose base and head results must both exist. no-mac removes darwin.
       OSES: ${{ contains(github.event.pull_request.labels.*.name, 'no-mac') && 'linux' || 'linux darwin' }}
     steps:
+      # Only the comparison filter is needed from the tree.
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: scripts/ci
       - uses: actions/download-artifact@v4
         with:
           pattern: gotest-*-${{ env.HEAD_SHA }}
@@ -343,7 +346,9 @@ jobs:
             awk -F'\t' '$3 == "fail" {print $1 "\t" $2}' "$os-base.tsv" | sort -u > "$os-base-fail"
             comm -12 "$os-base-fail" "$os-head-fail" > "$os-failing-both"
             cut -f1,2 "$os-base.tsv" | sort -u > "$os-base-all"
-            comm -23 "$os-base-pass" "$os-head-pass" > "$os-regressed"
+            # A test that passes at head under a different package is a move, not a loss
+            # (scripts/ci/lost-tests.awk); a name that is gone, or a package that lost one, is reported.
+            awk -F '	' -f "$GITHUB_WORKSPACE/scripts/ci/lost-tests.awk" "$os-head-pass" "$os-base-pass" > "$os-regressed"
             comm -23 "$os-head-fail" "$os-base-all" > "$os-new-failing"
             {
               echo "### $os: main vs head"
