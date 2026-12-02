@@ -255,22 +255,69 @@ func CurrentProjectTypeEnvHeadSelectionExecutionRolePolicy() (
 func projectTypeEnvHeadSelectionExecutionRolePolicyForEdition(
 	edition string,
 ) (ProjectTypeEnvHeadSelectionExecutionRolePolicy, error) {
-	switch edition {
-	case executionRolePolicyEditionV1:
-		return buildProjectTypeEnvHeadSelectionExecutionRolePolicyV1()
-	default:
-		return ProjectTypeEnvHeadSelectionExecutionRolePolicy{}, fmt.Errorf(
-			"unsupported head-selection execution RolePolicy edition %q",
-			edition,
-		)
+	for _, record := range executionRolePolicyEditionRecords() {
+		if record.edition == edition {
+			return buildProjectTypeEnvHeadSelectionExecutionRolePolicy(record)
+		}
+	}
+	return ProjectTypeEnvHeadSelectionExecutionRolePolicy{}, fmt.Errorf(
+		"unsupported head-selection execution RolePolicy edition %q",
+		edition,
+	)
+}
+
+// executionRolePolicyEditionRecord is the data one policy edition adds to the shared contract:
+// its edition id and the approved source pins. Everything else in an edition is common.
+type executionRolePolicyEditionRecord struct {
+	edition    string
+	sourcePins []executionRolePolicySourcePin
+}
+
+// executionRolePolicyEditionV1Record is the historical v1 edition. Its values are frozen:
+// stored assignments carry the digest derived from them.
+func executionRolePolicyEditionV1Record() executionRolePolicyEditionRecord {
+	return executionRolePolicyEditionRecord{
+		edition: executionRolePolicyEditionV1,
+		sourcePins: []executionRolePolicySourcePin{
+			{
+				SectionRef:         executionRoleSSSectionRef,
+				SectionDigest:      executionRoleSSSectionDigest,
+				CarrierRef:         executionRoleSSCarrierRef,
+				CarrierDigest:      executionRoleSSCarrierDigest,
+				Lifecycle:          "active_current_baseline",
+				ApprovedBy:         executionRoleSourceApprovedBy,
+				BaselineCapturedAt: executionRoleSSBaselineCapturedAt,
+				ValidUntil:         executionRoleSSValidUntil,
+			},
+			{
+				SectionRef:         executionRoleTSSectionRef,
+				SectionDigest:      executionRoleTSSectionDigest,
+				CarrierRef:         executionRoleTSCarrierRef,
+				CarrierDigest:      executionRoleTSCarrierDigest,
+				Lifecycle:          "active_current_baseline",
+				ApprovedBy:         executionRoleSourceApprovedBy,
+				BaselineCapturedAt: executionRoleTSBaselineCapturedAt,
+				ValidUntil:         executionRoleTSValidUntil,
+			},
+		},
 	}
 }
 
-func buildProjectTypeEnvHeadSelectionExecutionRolePolicyV1() (
+// executionRolePolicyEditionRecords is the closed registry of editions. It decodes every
+// listed edition; currentExecutionRolePolicy selects the one new writes use.
+func executionRolePolicyEditionRecords() []executionRolePolicyEditionRecord {
+	return []executionRolePolicyEditionRecord{
+		executionRolePolicyEditionV1Record(),
+	}
+}
+
+func buildProjectTypeEnvHeadSelectionExecutionRolePolicy(
+	record executionRolePolicyEditionRecord,
+) (
 	ProjectTypeEnvHeadSelectionExecutionRolePolicy,
 	error,
 ) {
-	edition, err := authority.NewPolicyVersion(executionRolePolicyEditionV1)
+	edition, err := authority.NewPolicyVersion(record.edition)
 	if err != nil {
 		return ProjectTypeEnvHeadSelectionExecutionRolePolicy{}, err
 	}
@@ -302,30 +349,9 @@ func buildProjectTypeEnvHeadSelectionExecutionRolePolicyV1() (
 		BundledFPFSpecDigest:       executionRoleFPFSpecDigest,
 		ProductContractPayload:     executionRoleContractPayloadV1,
 		ProductContractDigest:      contractDigest.String(),
-		SourcePins: []executionRolePolicySourcePin{
-			{
-				SectionRef:         executionRoleSSSectionRef,
-				SectionDigest:      executionRoleSSSectionDigest,
-				CarrierRef:         executionRoleSSCarrierRef,
-				CarrierDigest:      executionRoleSSCarrierDigest,
-				Lifecycle:          "active_current_baseline",
-				ApprovedBy:         executionRoleSourceApprovedBy,
-				BaselineCapturedAt: executionRoleSSBaselineCapturedAt,
-				ValidUntil:         executionRoleSSValidUntil,
-			},
-			{
-				SectionRef:         executionRoleTSSectionRef,
-				SectionDigest:      executionRoleTSSectionDigest,
-				CarrierRef:         executionRoleTSCarrierRef,
-				CarrierDigest:      executionRoleTSCarrierDigest,
-				Lifecycle:          "active_current_baseline",
-				ApprovedBy:         executionRoleSourceApprovedBy,
-				BaselineCapturedAt: executionRoleTSBaselineCapturedAt,
-				ValidUntil:         executionRoleTSValidUntil,
-			},
-		},
-		NewWriteSelection: "closed_registry_current",
-		HistoricalDecode:  "closed_registry_by_exact_edition",
+		SourcePins:                 record.sourcePins,
+		NewWriteSelection:          "closed_registry_current",
+		HistoricalDecode:           "closed_registry_by_exact_edition",
 	}
 	canonical, err := json.Marshal(projection)
 	if err != nil {
@@ -335,7 +361,7 @@ func buildProjectTypeEnvHeadSelectionExecutionRolePolicyV1() (
 	if err != nil {
 		return ProjectTypeEnvHeadSelectionExecutionRolePolicy{}, err
 	}
-	sourceValidity, err := executionRolePolicySourceValidity()
+	sourceValidity, err := executionRolePolicySourceValidity(record.sourcePins)
 	if err != nil {
 		return ProjectTypeEnvHeadSelectionExecutionRolePolicy{}, err
 	}
@@ -404,16 +430,43 @@ func (policy ProjectTypeEnvHeadSelectionExecutionRolePolicy) VerifyCurrentForNew
 	return nil
 }
 
-func executionRolePolicySourceValidity() (authority.TimeWindow, error) {
-	from, err := parseTime(executionRoleSSBaselineCapturedAt)
+// executionRolePolicySourceValidity is the window a new assignment must fit: it opens when the
+// SS.role.001 baseline was captured and closes when the TS.role.001 approval ends.
+func executionRolePolicySourceValidity(
+	pins []executionRolePolicySourcePin,
+) (authority.TimeWindow, error) {
+	supply, err := executionRolePolicyPinFor(pins, executionRoleSSSectionRef)
 	if err != nil {
 		return authority.TimeWindow{}, err
 	}
-	until, err := parseTime(executionRoleTSValidUntil)
+	target, err := executionRolePolicyPinFor(pins, executionRoleTSSectionRef)
+	if err != nil {
+		return authority.TimeWindow{}, err
+	}
+	from, err := parseTime(supply.BaselineCapturedAt)
+	if err != nil {
+		return authority.TimeWindow{}, err
+	}
+	until, err := parseTime(target.ValidUntil)
 	if err != nil {
 		return authority.TimeWindow{}, err
 	}
 	return authority.NewTimeWindow(from, until)
+}
+
+func executionRolePolicyPinFor(
+	pins []executionRolePolicySourcePin,
+	sectionRef string,
+) (executionRolePolicySourcePin, error) {
+	for _, pin := range pins {
+		if pin.SectionRef == sectionRef {
+			return pin, nil
+		}
+	}
+	return executionRolePolicySourcePin{}, fmt.Errorf(
+		"head-selection execution RolePolicy edition has no source pin for %s",
+		sectionRef,
+	)
 }
 
 func (policy ProjectTypeEnvHeadSelectionExecutionRolePolicy) Ref() ProjectTypeEnvHeadSelectionExecutionRolePolicyRef {
